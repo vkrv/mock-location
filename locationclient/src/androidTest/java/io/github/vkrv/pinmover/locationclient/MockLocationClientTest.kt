@@ -47,8 +47,13 @@ import org.junit.runner.RunWith
 class MockLocationClientTest {
     @get:Rule
     val permissionRule: GrantPermissionRule = GrantPermissionRule.grant(
-        Manifest.permission.ACCESS_FINE_LOCATION,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
+        *buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            }
+        }.toTypedArray(),
     )
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -66,6 +71,7 @@ class MockLocationClientTest {
             isPackageInstalled(PINMOVER_PACKAGE),
         )
         prepareDevice()
+        startClientActivity()
         startGpsListener()
         startFusedListenerIfAvailable()
         device.wakeUp()
@@ -85,6 +91,8 @@ class MockLocationClientTest {
     @Test
     fun separateClientReadsMockThenStopRestoresRealLocation() {
         startPinMoverFromUi()
+        startClientActivity()
+        startGpsListener()
         val gpsMock = waitForMatchingFix(gpsFixes, MOCK_LAT, MOCK_LON, TIMEOUT_MS)
         assertNotNull("GPS listener on the separate client never received the mock coordinate", gpsMock)
         assertTrue("GPS mock fix should remain marked as mock", isMockFix(gpsMock!!))
@@ -189,6 +197,9 @@ class MockLocationClientTest {
         shell("cmd location set-location-enabled true")
         shell("appops set $PINMOVER_PACKAGE android:mock_location allow")
         shell("pm grant $PINMOVER_PACKAGE android.permission.ACCESS_COARSE_LOCATION")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            shell("pm grant $CLIENT_PACKAGE android.permission.ACCESS_BACKGROUND_LOCATION")
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             shell("pm grant $PINMOVER_PACKAGE android.permission.POST_NOTIFICATIONS")
         }
@@ -321,11 +332,33 @@ class MockLocationClientTest {
         shell("dumpsys battery reset")
     }
 
+    private fun startClientActivity() {
+        shell("am start -W -n $CLIENT_PACKAGE/.ClientActivity")
+        SystemClock.sleep(300)
+    }
+
     private fun startGpsListener() {
+        stopGpsListener()
         val manager = context.getSystemService(LocationManager::class.java)
-        val listener = LocationListener { location ->
-            gpsFixes.add(Location(location))
-            Log.i(TAG, "GPS fix lat=${location.latitude} lon=${location.longitude} mock=${isMockFix(location)}")
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                gpsFixes.add(Location(location))
+                Log.i(
+                    TAG,
+                    "GPS fix lat=${location.latitude} lon=${location.longitude} mock=${isMockFix(location)}",
+                )
+            }
+
+            override fun onProviderEnabled(provider: String) {
+                Log.i(TAG, "GPS provider enabled: $provider")
+            }
+
+            override fun onProviderDisabled(provider: String) {
+                Log.i(TAG, "GPS provider disabled: $provider")
+            }
+
+            @Deprecated("Deprecated in API")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
         }
         gpsListener = listener
         manager.requestLocationUpdates(
@@ -335,6 +368,10 @@ class MockLocationClientTest {
             listener,
             Looper.getMainLooper(),
         )
+        manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { location ->
+            gpsFixes.add(Location(location))
+            Log.i(TAG, "GPS last known lat=${location.latitude} lon=${location.longitude}")
+        }
     }
 
     private fun stopGpsListener() {
@@ -452,6 +489,7 @@ class MockLocationClientTest {
     companion object {
         private const val TAG = "PinMoverClientTest"
         private const val PINMOVER_PACKAGE = "io.github.vkrv.pinmover"
+        private const val CLIENT_PACKAGE = "io.github.vkrv.pinmover.locationclient"
         private const val MOCK_LAT = 48.8584
         private const val MOCK_LON = 2.2945
         private const val MOCK_LAT_TEXT = "48.8584"
