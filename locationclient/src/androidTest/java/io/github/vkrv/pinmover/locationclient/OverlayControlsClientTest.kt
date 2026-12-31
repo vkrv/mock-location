@@ -154,12 +154,15 @@ class OverlayControlsClientTest {
         val first = waitForMockFix(TIMEOUT_MS)
         assertNotNull("GPS listener never received a mock fix for the joystick session", first)
         leavePinMoverForClient()
+        tapOverlay("pinmover_joystick_drive")
         val pad = waitForOverlay("pinmover_joystick_pad")
         val bounds = pad.visibleBounds
         val startX = bounds.centerX()
         val startY = bounds.centerY()
         val beforeDrag = gpsFixes.size
-        device.swipe(startX, startY, startX, startY - (bounds.height() / 2).coerceAtLeast(40), 100)
+        // UiAutomator swipe steps are about 5 ms each. Hold north long enough
+        // for several 1 Hz ticks at Drive speed so the client sees a clear jump.
+        device.swipe(startX, startY, startX, startY - (bounds.height() / 2).coerceAtLeast(40), 400)
         SystemClock.sleep(3_000)
         val afterDrag = gpsFixes.drop(beforeDrag).filter { isMockFix(it) }
         val moved = afterDrag.lastOrNull()
