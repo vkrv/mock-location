@@ -83,12 +83,17 @@ def tap(tag):
     x, y = bounds_center(node)
     subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
 
-def hide_keyboard():
-    subprocess.check_call(["adb", "shell", "input", "keyevent", "111"])
-    time.sleep(0.3)
+def unfocus():
+    root = dump_ui()
+    for node in root.iter("node"):
+        if node.attrib.get("text") == "Engine status":
+            x, y = bounds_center(node)
+            subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
+            time.sleep(0.3)
+            return
 
 def type_into(tag, value):
-    hide_keyboard()
+    unfocus()
     tap(tag)
     time.sleep(0.3)
     subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_MOVE_END"])
@@ -96,11 +101,21 @@ def type_into(tag, value):
         subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_DEL"])
     # adb input text does not like some punctuation; coordinates here are plain decimals.
     subprocess.check_call(["adb", "shell", "input", "text", value])
-    hide_keyboard()
+    unfocus()
 
 type_into("pinmover_latitude", "48.8584")
 type_into("pinmover_longitude", "2.2945")
-tap("pinmover_start")
+unfocus()
+root = dump_ui()
+start = None
+for node in root.iter("node"):
+    if node.attrib.get("text") == "Start" or node.attrib.get("resource-id", "").endswith("pinmover_start"):
+        start = node
+        break
+if start is None:
+    raise SystemExit("Start button not found")
+x, y = bounds_center(start)
+subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
 
 deadline = time.time() + 20
 while time.time() < deadline:

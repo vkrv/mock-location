@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -24,6 +25,7 @@ import io.github.vkrv.pinmover.engine.MockEngineEvent
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.MockLocationEngine
+import io.github.vkrv.pinmover.engine.MockSessionStore
 import io.github.vkrv.pinmover.engine.MockUpdateSchedule
 
 /**
@@ -39,6 +41,8 @@ class MockLocationService : Service() {
     private var engine: MockLocationEngine? = null
     private var coordinate: GeoCoordinate? = null
     private var lastEmitElapsedMs: Long? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private lateinit var sessionStore: MockSessionStore
 
     private val tick = object : Runnable {
         override fun run() {
@@ -66,6 +70,7 @@ class MockLocationService : Service() {
         super.onCreate()
         workerThread = HandlerThread("pinmover-mock-engine").apply { start() }
         worker = Handler(workerThread.looper)
+        sessionStore = MockSessionStore(this)
         createNotificationChannel()
     }
 
@@ -120,6 +125,8 @@ class MockLocationService : Service() {
             return
         }
         coordinate = target
+        sessionStore.markActive(target)
+        acquireWakeLock()
         worker.post {
             try {
                 val started = MockLocationEngine(this).also { engine = it }
@@ -172,6 +179,26 @@ class MockLocationService : Service() {
         engine = null
         coordinate = null
         lastEmitElapsedMs = null
+        sessionStore.clear()
+        releaseWakeLock()
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val powerManager = getSystemService(PowerManager::class.java)
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { lock ->
+            if (lock.isHeld) {
+                lock.release()
+            }
+        }
+        wakeLock = null
     }
 
     private fun startInForeground(target: GeoCoordinate) {
@@ -241,6 +268,7 @@ class MockLocationService : Service() {
         const val EXTRA_LONGITUDE = "longitude"
         private const val CHANNEL_ID = "pinmover_mock_location"
         private const val NOTIFICATION_ID = 1001
+        private const val WAKE_LOCK_TAG = "pinmover:mock-engine"
 
         fun start(context: Context, coordinate: GeoCoordinate) {
             val intent = Intent(context, MockLocationService::class.java)

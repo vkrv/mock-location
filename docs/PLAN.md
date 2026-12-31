@@ -32,8 +32,10 @@ PinMover is an ad-free native Android mock location app for location testing and
 | Step 2 location permission | `ACCESS_COARSE_LOCATION` only | PinMover does not read the device location. Coarse is the minimum grant that starts a location FGS and satisfies Play services fused APIs. Fine location is omitted to stay inside Play minimum-scope rules. |
 | Step 2 mock-app marker | Declare signature permission `ACCESS_MOCK_LOCATION` | Never granted to PinMover. Required for the app to appear in Developer options > Select mock location app. |
 | Step 2 notifications | `POST_NOTIFICATIONS` | Needed on API 33+ so the ongoing Stop notification is visible. Start still proceeds if the user denies it; the service can run without a visible notification. |
-| Step 2 omitted permissions | No `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `WAKE_LOCK`, or `INTERNET` | Background location is unnecessary when the FGS is started from the foreground. Screen-off survival uses the location FGS. |
-| Step 2 restore on stop | Remove test providers and call `setMockMode(false)` | Real GPS/network/fused return. Process-death leftover providers are a step 8 reliability item. |
+| Step 2 omitted permissions | No `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, or `INTERNET` | Background location is unnecessary when the FGS is started from the foreground. |
+| Step 2 wake lock | `WAKE_LOCK`, partial, held only while the mock foreground service is running | The 1 Hz emitter must keep ticking with the screen off and in Doze. The lock is released on stop or service destroy. |
+| Step 2 restore on stop | Remove test providers and call `setMockMode(false)` | Real GPS/network/fused return. |
+| Step 2 process death | `START_NOT_STICKY`. Next launch clears leftover test providers if a session was marked active. Mocking does not auto-restart. | The system may kill the process. Leaving mock providers in place would keep a stale pin with no notification. Auto-restart would start mocking without a fresh user action. Full recovery UX is step 8. |
 | Step 2 client proof | Separate `:locationclient` APK, applicationId `io.github.vkrv.pinmover.locationclient` | Instrumented tests in PinMover share PinMover's UID, so a second package is required to prove another app reads the mock. |
 | allowBackup | Still `true` in step 2 | Decide in step 8 with the rest of reliability and local-data handling. |
 | Maven repositories | Google Maven, Google's Maven Central mirror, then Maven Central | The Google mirror avoids Maven Central 429s seen while bootstrapping this environment. |
@@ -96,6 +98,7 @@ Verification:
 - Instrumented or companion-app test that the mock location is observed, then restored after stop.
 - Manifest review: only the permissions and FGS type the engine needs.
 - CI emulator jobs on API 29 and API 36 select PinMover with `appops`, run the separate `:locationclient` tests, and upload a screenshot of the engine running.
+- The client test holds the mock after Home for 45s, with the screen off for 45s, and in forced Doze for 30s when the emulator accepts `deviceidle force-idle`. Every fix in those windows must stay on the mocked coordinate.
 
 ### 3. Guided setup
 

@@ -11,13 +11,10 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationCallback
@@ -37,10 +34,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 
 /**
- * Separate-UID client that proves PinMover's mock is visible, survives screen
- * off, and is removed on stop.
+ * Separate-UID client that proves PinMover's mock is visible in the
+ * foreground, after Home, with the screen off, and in Doze, then restored
+ * after stop.
  */
 @RunWith(AndroidJUnit4::class)
 class MockLocationClientTest {
@@ -73,6 +73,7 @@ class MockLocationClientTest {
 
     @After
     fun tearDown() {
+        leaveDoze()
         stopPinMoverIfRunning()
         stopGpsListener()
         stopFusedListener()
@@ -86,22 +87,24 @@ class MockLocationClientTest {
         val gpsMock = waitForMatchingFix(gpsFixes, MOCK_LAT, MOCK_LON, TIMEOUT_MS)
         assertNotNull("GPS listener on the separate client never received the mock coordinate", gpsMock)
         assertTrue("GPS mock fix should remain marked as mock", isMockFix(gpsMock!!))
-
         assertFusedMockIfPlayServicesPresent()
 
-        device.sleep()
-        SystemClock.sleep(SCREEN_OFF_WAIT_MS)
-        val gpsAfterScreenOff = latestMatching(gpsFixes, MOCK_LAT, MOCK_LON)
-        assertNotNull("Mock GPS fix disappeared while the screen was off", gpsAfterScreenOff)
-        assertTrue(
-            "Screen-off GPS fix should still be the mocked coordinate",
-            matches(gpsAfterScreenOff!!, MOCK_LAT, MOCK_LON),
-        )
-        if (playServicesAvailable()) {
-            val fusedAfterScreenOff = latestMatching(fusedFixes, MOCK_LAT, MOCK_LON)
-            assertNotNull("Mock fused fix disappeared while the screen was off", fusedAfterScreenOff)
+        assertHoldsMock("foreground", HOLD_WINDOW_MS)
+
+        device.pressHome()
+        SystemClock.sleep(1_000)
+        assertHoldsMock("background-home", BACKGROUND_HOLD_MS)
+
+        shell("input keyevent KEYCODE_SLEEP")
+        SystemClock.sleep(1_000)
+        assertHoldsMock("screen-off", SCREEN_OFF_HOLD_MS)
+
+        val dozeEntered = enterDoze()
+        if (dozeEntered) {
+            assertHoldsMock("doze", DOZE_HOLD_MS)
+            leaveDoze()
         } else {
-            Log.i(TAG, "Skipping fused screen-off assertion: ${playServicesSkipReason()}")
+            Log.i(TAG, "Skipping doze assertion: emulator did not enter force-idle")
         }
 
         device.wakeUp()
@@ -115,6 +118,39 @@ class MockLocationClientTest {
             matches(restored!!, MOCK_LAT, MOCK_LON),
         )
         assertFalse("After stop, the restored GPS fix is still marked mock", isMockFix(restored))
+    }
+
+    private fun assertHoldsMock(phase: String, holdMs: Long) {
+        val gpsStart = gpsFixes.size
+        val fusedStart = fusedFixes.size
+        val startedAt = SystemClock.elapsedRealtime()
+        SystemClock.sleep(holdMs)
+        val gpsWindow = gpsFixes.drop(gpsStart)
+        val fusedWindow = fusedFixes.drop(fusedStart)
+        Log.i(
+            TAG,
+            "Hold $phase for ${SystemClock.elapsedRealtime() - startedAt}ms: " +
+                "gps=${gpsWindow.size} fused=${fusedWindow.size}",
+        )
+        assertTrue("No GPS updates arrived during $phase", gpsWindow.isNotEmpty())
+        gpsWindow.forEach { fix ->
+            assertTrue(
+                "GPS snapped away from the mock during $phase: ${fix.latitude},${fix.longitude}",
+                matches(fix, MOCK_LAT, MOCK_LON),
+            )
+            assertTrue("GPS fix lost the mock flag during $phase", isMockFix(fix))
+        }
+        if (playServicesAvailable()) {
+            assertTrue("No fused updates arrived during $phase", fusedWindow.isNotEmpty())
+            fusedWindow.forEach { fix ->
+                assertTrue(
+                    "Fused snapped away from the mock during $phase: ${fix.latitude},${fix.longitude}",
+                    matches(fix, MOCK_LAT, MOCK_LON),
+                )
+            }
+        } else {
+            Log.i(TAG, "Skipping fused $phase assertion: ${playServicesSkipReason()}")
+        }
     }
 
     private fun assertFusedMockIfPlayServicesPresent() {
@@ -149,49 +185,39 @@ class MockLocationClientTest {
     private fun startPinMoverFromUi() {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
-        assertTrue(
-            "PinMover UI did not appear",
-            waitForPinMoverControl("pinmover_start") ||
-                device.wait(Until.hasObject(By.text("Start")), UI_TIMEOUT_MS),
-        )
-        setCoordinateField("pinmover_latitude", "Latitude", MOCK_LAT_TEXT)
-        setCoordinateField("pinmover_longitude", "Longitude", MOCK_LON_TEXT)
-        hideKeyboard()
-        val start = findPinMoverObject("pinmover_start")
-            ?: device.findObject(By.text("Start"))
-        assertNotNull("Start button missing", start)
-        start!!.click()
-        val running = device.wait(Until.hasObject(By.textContains("Mocking")), UI_TIMEOUT_MS)
-        if (!running) {
-            val blocked = device.hasObject(By.textContains("not the selected mock location app"))
-            throw AssertionError(
-                if (blocked) {
-                    "PinMover started but was not the selected mock location app"
-                } else {
-                    "PinMover did not reach the running mock state"
-                },
-            )
+        waitForUiText("Start")
+        typeIntoField("pinmover_latitude", "Latitude", MOCK_LAT_TEXT)
+        typeIntoField("pinmover_longitude", "Longitude", MOCK_LON_TEXT)
+        tapLabeled("Start")
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val xml = dumpHierarchy()
+            if (xml.contains("Mocking")) return
+            if (xml.contains("not the selected mock location app")) {
+                throw AssertionError("PinMover started but was not the selected mock location app")
+            }
+            SystemClock.sleep(400)
         }
+        throw AssertionError("PinMover did not reach the running mock state")
     }
 
     private fun stopPinMoverFromUi() {
         bringPinMoverToFront()
-        waitForPinMoverControl("pinmover_stop")
-        val stop = findPinMoverObject("pinmover_stop")
-            ?: device.findObject(By.text("Stop"))
-        assertNotNull("Stop button missing", stop)
-        stop!!.click()
-        assertTrue(
-            "PinMover did not return to idle after stop",
-            device.wait(Until.hasObject(By.textContains("Idle. Real location is unchanged.")), UI_TIMEOUT_MS),
-        )
+        tapLabeled("Stop")
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (dumpHierarchy().contains("Idle. Real location is unchanged.")) return
+            SystemClock.sleep(400)
+        }
+        throw AssertionError("PinMover did not return to idle after stop")
     }
 
     private fun stopPinMoverIfRunning() {
         try {
             bringPinMoverToFront()
-            findPinMoverObject("pinmover_stop")?.click()
-            device.wait(Until.hasObject(By.textContains("Idle. Real location is unchanged.")), 5_000)
+            if (dumpHierarchy().contains("Stop")) {
+                tapLabeled("Stop")
+            }
         } catch (error: Exception) {
             Log.w(TAG, "Best-effort PinMover stop failed", error)
         }
@@ -199,48 +225,111 @@ class MockLocationClientTest {
 
     private fun bringPinMoverToFront() {
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
-        device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), UI_TIMEOUT_MS)
+        SystemClock.sleep(500)
     }
 
-    private fun setCoordinateField(tag: String, label: String, value: String) {
-        hideKeyboard()
-        waitForPinMoverControl(tag)
-        val field = findPinMoverObject(tag)
-            ?: device.findObject(By.text(label))
-            ?: device.findObject(By.desc(label))
-        assertNotNull("Missing field $tag", field)
-        field!!.click()
-        field.clear()
-        field.text = value
-        hideKeyboard()
+    private fun typeIntoField(tag: String, label: String, value: String) {
+        tapStatusHeading()
+        val node = waitForNode(tag, label)
+        tapCenter(node)
+        SystemClock.sleep(200)
+        shell("input keyevent KEYCODE_MOVE_END")
+        repeat(16) { shell("input keyevent KEYCODE_DEL") }
+        shell("input text $value")
+        tapStatusHeading()
     }
 
-    private fun hideKeyboard() {
-        shell("input keyevent 111")
-        device.waitForIdle()
+    private fun tapLabeled(label: String) {
+        tapStatusHeading()
+        val node = waitForNode(label.lowercase(), label)
+        tapCenter(node)
     }
 
-    private fun waitForPinMoverControl(tag: String): Boolean {
-        if (device.wait(Until.hasObject(By.res(PINMOVER_PACKAGE, tag)), 3_000) ||
-            device.wait(Until.hasObject(By.res(tag)), 1_000)
-        ) {
-            return true
+    private fun tapStatusHeading() {
+        findNode(dumpHierarchy(), tag = null, label = "Engine status")?.let(::tapCenter)
+        SystemClock.sleep(200)
+    }
+
+    private fun waitForUiText(text: String) {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (dumpHierarchy().contains(text)) return
+            SystemClock.sleep(300)
         }
-        device.swipe(
-            device.displayWidth / 2,
-            (device.displayHeight * 0.75).toInt(),
-            device.displayWidth / 2,
-            (device.displayHeight * 0.25).toInt(),
-            20,
-        )
-        return device.wait(Until.hasObject(By.res(PINMOVER_PACKAGE, tag)), 3_000) ||
-            device.wait(Until.hasObject(By.res(tag)), 1_000) ||
-            device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), 1_000)
+        throw AssertionError("PinMover UI did not show '$text'")
     }
 
-    private fun findPinMoverObject(tag: String) =
-        device.findObject(By.res(PINMOVER_PACKAGE, tag))
-            ?: device.findObject(By.res(tag))
+    private fun waitForNode(tag: String, label: String): UiNode {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            findNode(dumpHierarchy(), tag, label)?.let { return it }
+            device.swipe(
+                device.displayWidth / 2,
+                (device.displayHeight * 0.7).toInt(),
+                device.displayWidth / 2,
+                (device.displayHeight * 0.3).toInt(),
+                20,
+            )
+            SystemClock.sleep(300)
+        }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "Missing node tag=$tag label=$label\n$xml")
+        throw AssertionError("Missing field $tag")
+    }
+
+    private fun dumpHierarchy(): String {
+        shell("uiautomator dump /data/local/tmp/pinmover-ui.xml")
+        return shell("cat /data/local/tmp/pinmover-ui.xml")
+    }
+
+    private fun findNode(xml: String, tag: String?, label: String): UiNode? {
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        parser.setInput(xml.reader())
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && parser.name == "node") {
+                val resourceId = parser.getAttributeValue(null, "resource-id").orEmpty()
+                val text = parser.getAttributeValue(null, "text").orEmpty()
+                val desc = parser.getAttributeValue(null, "content-desc").orEmpty()
+                val bounds = parser.getAttributeValue(null, "bounds").orEmpty()
+                val matchesTag = tag != null && (
+                    resourceId == tag ||
+                        resourceId.endsWith("/$tag") ||
+                        resourceId.endsWith(":$tag")
+                    )
+                val matchesLabel = text == label || desc == label
+                if ((matchesTag || matchesLabel) && bounds.isNotBlank()) {
+                    return UiNode(bounds)
+                }
+            }
+            event = parser.next()
+        }
+        return null
+    }
+
+    private fun tapCenter(node: UiNode) {
+        val match = BOUNDS.matchEntire(node.bounds) ?: return
+        val left = match.groupValues[1].toInt()
+        val top = match.groupValues[2].toInt()
+        val right = match.groupValues[3].toInt()
+        val bottom = match.groupValues[4].toInt()
+        shell("input tap ${(left + right) / 2} ${(top + bottom) / 2}")
+    }
+
+    private fun enterDoze(): Boolean {
+        shell("dumpsys battery unplug")
+        val output = shell("dumpsys deviceidle force-idle")
+        Log.i(TAG, "deviceidle force-idle: $output")
+        val state = shell("dumpsys deviceidle get deep")
+        Log.i(TAG, "deviceidle deep state: $state")
+        return output.contains("now forced in", ignoreCase = true) ||
+            state.contains("IDLE", ignoreCase = true)
+    }
+
+    private fun leaveDoze() {
+        shell("dumpsys deviceidle unforce")
+        shell("dumpsys battery reset")
+    }
 
     private fun startGpsListener() {
         val manager = context.getSystemService(LocationManager::class.java)
@@ -370,6 +459,8 @@ class MockLocationClientTest {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
+    private data class UiNode(val bounds: String)
+
     companion object {
         private const val TAG = "PinMoverClientTest"
         private const val PINMOVER_PACKAGE = "io.github.vkrv.pinmover"
@@ -380,6 +471,10 @@ class MockLocationClientTest {
         private const val COORD_EPSILON = 0.0002
         private const val TIMEOUT_MS = 25_000L
         private const val UI_TIMEOUT_MS = 15_000L
-        private const val SCREEN_OFF_WAIT_MS = 8_000L
+        private const val HOLD_WINDOW_MS = 8_000L
+        private const val BACKGROUND_HOLD_MS = 45_000L
+        private const val SCREEN_OFF_HOLD_MS = 45_000L
+        private const val DOZE_HOLD_MS = 30_000L
+        private val BOUNDS = Regex("""\[(\d+),(\d+)\]\[(\d+),(\d+)\]""")
     }
 }
