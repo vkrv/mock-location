@@ -120,13 +120,26 @@ class MockLocationClientTest {
         dismissKeyguard()
         stopPinMoverFromUi()
 
-        val restored = waitForNonMockFix(TIMEOUT_MS)
-        assertNotNull("After stop, the client never observed a restored non-mock location", restored)
+        // Drop the pre-mock real fixes. A restore check must observe a new
+        // callback after Stop, not an earlier sample still sitting in the list.
+        gpsFixes.clear()
+        fusedFixes.clear()
+        startClientActivity()
+        startGpsListener()
+        startFusedListenerIfAvailable()
+
+        val restored = waitForNonMockFix(gpsFixes, TIMEOUT_MS)
+        assertNotNull("After stop, the client never observed a restored non-mock GPS location", restored)
         assertFalse(
             "After stop, GPS still reported the mocked coordinate",
             matches(restored!!, MOCK_LAT, MOCK_LON),
         )
         assertFalse("After stop, the restored GPS fix is still marked mock", isMockFix(restored))
+        Log.i(
+            TAG,
+            "Restored GPS fix lat=${restored.latitude} lon=${restored.longitude} mock=${isMockFix(restored)}",
+        )
+        assertFusedRestoredIfPlayServicesPresent()
     }
 
     private fun assertHoldsMock(phase: String, holdMs: Long) {
@@ -428,18 +441,40 @@ class MockLocationClientTest {
         return latestMatching(fixes, latitude, longitude)
     }
 
-    private fun waitForNonMockFix(timeoutMs: Long): Location? {
+    private fun assertFusedRestoredIfPlayServicesPresent() {
+        if (!playServicesAvailable()) {
+            Log.i(TAG, "Skipping fused restore assertion: ${playServicesSkipReason()}")
+            return
+        }
+        val restored = waitForNonMockFix(fusedFixes, TIMEOUT_MS)
+        assertNotNull(
+            "After stop, the fused client never observed a restored non-mock location",
+            restored,
+        )
+        assertFalse(
+            "After stop, fused still reported the mocked coordinate",
+            matches(restored!!, MOCK_LAT, MOCK_LON),
+        )
+        assertFalse("After stop, the restored fused fix is still marked mock", isMockFix(restored))
+        Log.i(
+            TAG,
+            "Restored fused fix lat=${restored.latitude} lon=${restored.longitude} mock=${isMockFix(restored)}",
+        )
+    }
+
+    private fun waitForNonMockFix(fixes: List<Location>, timeoutMs: Long): Location? {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {
-            gpsFixes.lastOrNull { fix ->
-                !matches(fix, MOCK_LAT, MOCK_LON) && !isMockFix(fix)
-            }?.let { return it }
+            latestNonMock(fixes)?.let { return it }
             SystemClock.sleep(200)
         }
-        return gpsFixes.lastOrNull { fix ->
+        return latestNonMock(fixes)
+    }
+
+    private fun latestNonMock(fixes: List<Location>): Location? =
+        fixes.lastOrNull { fix ->
             !matches(fix, MOCK_LAT, MOCK_LON) && !isMockFix(fix)
         }
-    }
 
     private fun latestMatching(
         fixes: List<Location>,
