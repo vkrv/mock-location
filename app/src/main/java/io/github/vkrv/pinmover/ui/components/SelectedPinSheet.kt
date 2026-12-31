@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ fun SelectedPinSheet(
     modifier: Modifier = Modifier,
 ) {
     val spacing = PinMoverThemeTokens.spacing
+    val fontScale = LocalDensity.current.fontScale
     val running = engineStatus is MockEngineStatus.Running || engineStatus is MockEngineStatus.Starting
     val stopping = engineStatus is MockEngineStatus.Stopping
     Surface(
@@ -69,7 +71,7 @@ fun SelectedPinSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 168.dp)
+                    .heightIn(max = (168.dp * fontScale).coerceAtLeast(168.dp))
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {

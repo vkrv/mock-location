@@ -141,7 +141,6 @@
     <string name="map_empty_pin">Tap the map or search</string>
     <string name="map_empty_pin_body">Choose a point, search a place, or enter coordinates.</string>
     <string name="map_accuracy_line">Mock accuracy 5 m</string>
-    <string name="map_unavailable_title">Map unavailable</string>
     <string name="map_unavailable_body">Map unavailable. Enter coordinates or search.</string>
     <string name="map_attribution">© OpenStreetMap</string>
     <string name="map_content_description">Map, selected pin %1$s</string>

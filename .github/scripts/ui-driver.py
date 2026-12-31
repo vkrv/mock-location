@@ -87,8 +87,9 @@ def hide_ime():
     if "mInputShown=true" not in dump:
         return
     # BACK hides the IME first. A second BACK would leave search, so tap the
-    # app bar instead of sending another key.
-    subprocess.check_call(["adb", "shell", "input", "tap", "360", "120"])
+    # app bar instead of sending another key. y=120 hits the search field and
+    # leaves the keyboard up.
+    subprocess.check_call(["adb", "shell", "input", "tap", "220", "72"])
     time.sleep(0.3)
 
 

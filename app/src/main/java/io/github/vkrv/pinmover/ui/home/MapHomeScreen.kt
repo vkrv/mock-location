@@ -229,14 +229,8 @@ fun MapHomeScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.map_unavailable_title),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
-                    )
-                    Text(
                         text = stringResource(R.string.map_unavailable_body),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = spacing.sm),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
                     )
                 }
             } else {

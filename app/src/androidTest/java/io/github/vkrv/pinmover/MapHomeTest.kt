@@ -57,6 +57,12 @@ class MapHomeTest {
         composeRule.onNodeWithTag(PinMoverTestTags.CONFIRM_COORDINATES).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.PIN_COORDINATE).assertIsDisplayed()
+        composeRule.waitUntil(12_000) {
+            runCatching {
+                composeRule.onNodeWithTag(PinMoverTestTags.MAP_PIN).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
         composeRule.onNodeWithTag(PinMoverTestTags.START).performClick()
         composeRule.waitUntil(15_000) {
             runCatching {
