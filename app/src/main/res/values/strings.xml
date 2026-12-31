@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PinMover</string>
+    <string name="purpose">PinMover is a location testing and privacy tool. It will set a mock location on this device using Android\'s official mock location APIs.</string>
+    <string name="step_notice">This build is the project foundation. Mocking starts in a later step, after you choose PinMover as the mock location app in Developer options.</string>
+    <string name="coordinate_heading">Check a coordinate</string>
+    <string name="latitude_label">Latitude</string>
+    <string name="longitude_label">Longitude</string>
+    <string name="check_coordinates">Validate</string>
+    <string name="coordinate_ok">Valid coordinate: %1$.6f, %2$.6f</string>
+    <string name="error_empty">Enter both latitude and longitude.</string>
+    <string name="error_not_a_number">Use decimal degrees, for example 37.7749 and -122.4194.</string>
+    <string name="error_latitude_range">Latitude must be between -90 and 90.</string>
+    <string name="error_longitude_range">Longitude must be between -180 and 180.</string>
+</resources>

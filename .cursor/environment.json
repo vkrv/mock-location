@@ -1,0 +1,4 @@
+{
+  "install": "bash .cursor/install-android-sdk.sh && ./gradlew --no-daemon assembleDebug testDebugUnitTest",
+  "start": ""
+}
