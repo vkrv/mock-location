@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.CoordinateEntry
@@ -73,6 +75,7 @@ fun CoordinateEntrySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { testTagsAsResourceId = true }
                 .imePadding()
                 .padding(horizontal = spacing.md)
                 .padding(bottom = spacing.lg)

@@ -54,7 +54,6 @@ class MapHomeTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.LATITUDE).performTextReplacement("48.8584")
         composeRule.onNodeWithTag(PinMoverTestTags.LONGITUDE).performTextReplacement("2.2945")
-        DeviceSetup.hideKeyboard()
         composeRule.onNodeWithTag(PinMoverTestTags.CONFIRM_COORDINATES).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.PIN_COORDINATE).assertIsDisplayed()

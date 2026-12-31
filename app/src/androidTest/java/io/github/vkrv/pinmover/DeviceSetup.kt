@@ -107,11 +107,6 @@ object DeviceSetup {
         }
     }
 
-    fun hideKeyboard() {
-        shell("input keyevent KEYCODE_ESCAPE")
-        SystemClock.sleep(200)
-    }
-
     /**
      * API 36 Google APIs shows Play services' LocationOffWarningActivity when
      * PinMover opens with device location off. Dismiss it so Compose can see

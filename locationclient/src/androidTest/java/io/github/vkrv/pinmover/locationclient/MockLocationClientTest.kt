@@ -323,11 +323,16 @@ class MockLocationClientTest {
 
     private fun hideKeyboard() {
         val dump = shell("dumpsys input_method")
-        if (dump.contains("mInputShown=true")) {
-            // BACK would dismiss the coordinate sheet. Escape hides the IME.
-            shell("input keyevent KEYCODE_ESCAPE")
-            SystemClock.sleep(300)
+        if (!dump.contains("mInputShown=true")) return
+        // BACK and Escape both dismiss the coordinate sheet on API 29.
+        // The sheet already pads for the IME, so leave the keyboard up.
+        if (dumpHierarchy().contains("pinmover_confirm_coordinates") ||
+            dumpHierarchy().contains("Use this pin")
+        ) {
+            return
         }
+        shell("input keyevent KEYCODE_ESCAPE")
+        SystemClock.sleep(300)
     }
 
     private fun waitForMapOrSetup() {

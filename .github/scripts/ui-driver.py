@@ -78,8 +78,7 @@ def type_into(tag, value):
     for _ in range(16):
         subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_DEL"])
     subprocess.check_call(["adb", "shell", "input", "text", value])
-    # Hide the keyboard without BACK, which would dismiss a coordinate sheet.
-    subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_ESCAPE"])
+    # Leave the IME up. BACK and Escape dismiss the coordinate sheet on API 29.
     time.sleep(0.3)
 
 
