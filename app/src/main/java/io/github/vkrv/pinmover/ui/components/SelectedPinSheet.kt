@@ -1,0 +1,211 @@
+package io.github.vkrv.pinmover.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EditLocationAlt
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.vkrv.pinmover.R
+import io.github.vkrv.pinmover.domain.CoordinateFormatter
+import io.github.vkrv.pinmover.domain.GeoCoordinate
+import io.github.vkrv.pinmover.engine.MockEngineStatus
+import io.github.vkrv.pinmover.ui.PinMoverTestTags
+import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
+
+@Composable
+fun SelectedPinSheet(
+    pin: GeoCoordinate?,
+    placeLabel: String?,
+    engineStatus: MockEngineStatus,
+    setupReady: Boolean,
+    pendingMove: GeoCoordinate?,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onFinishSetup: () -> Unit,
+    onEnterCoordinates: () -> Unit,
+    onConfirmMove: () -> Unit,
+    onCancelMove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = PinMoverThemeTokens.spacing
+    val running = engineStatus is MockEngineStatus.Running || engineStatus is MockEngineStatus.Starting
+    val stopping = engineStatus is MockEngineStatus.Stopping
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(PinMoverTestTags.PIN_SHEET),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+        shadowElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 220.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                Text(
+                    text = when {
+                        engineStatus is MockEngineStatus.Starting ->
+                            stringResource(R.string.status_starting_short)
+                        stopping -> stringResource(R.string.status_stopping)
+                        pin == null -> stringResource(R.string.map_empty_pin)
+                        else -> stringResource(R.string.map_selected_pin)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag(PinMoverTestTags.PIN_LABEL),
+                )
+                if (!placeLabel.isNullOrBlank() && pin != null) {
+                    Text(
+                        text = placeLabel,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                if (pin != null) {
+                    Text(
+                        text = CoordinateFormatter.formatPair(pin),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        modifier = Modifier.testTag(PinMoverTestTags.PIN_COORDINATE),
+                    )
+                    Text(
+                        text = stringResource(R.string.map_accuracy_line),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.map_empty_pin_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = statusLine(engineStatus),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag(PinMoverTestTags.STATUS),
+                )
+                if (pendingMove != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.map_move_pending,
+                            CoordinateFormatter.formatPair(pendingMove),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                FilledTonalIconButton(
+                    onClick = onEnterCoordinates,
+                    modifier = Modifier.testTag(PinMoverTestTags.ENTER_COORDINATES),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EditLocationAlt,
+                        contentDescription = stringResource(R.string.enter_coordinates),
+                    )
+                }
+                TextButton(
+                    onClick = onEnterCoordinates,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.enter_coordinates))
+                }
+            }
+            when {
+                pendingMove != null -> {
+                    StartStopButton(
+                        label = stringResource(R.string.move_mock_here),
+                        contentDescription = stringResource(R.string.move_mock_here),
+                        onClick = onConfirmMove,
+                        testTag = PinMoverTestTags.MOVE_MOCK,
+                    )
+                    TextButton(onClick = onCancelMove, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.cancel_move))
+                    }
+                }
+                !setupReady && !running -> StartStopButton(
+                    label = stringResource(R.string.finish_setup),
+                    contentDescription = stringResource(R.string.finish_setup),
+                    onClick = onFinishSetup,
+                    testTag = PinMoverTestTags.FINISH_SETUP,
+                )
+                running -> StartStopButton(
+                    label = stringResource(R.string.stop_and_restore),
+                    contentDescription = stringResource(
+                        R.string.stop_content_description,
+                        pin?.let(CoordinateFormatter::formatPair).orEmpty(),
+                    ),
+                    onClick = onStop,
+                    stop = true,
+                    loading = engineStatus is MockEngineStatus.Starting,
+                    testTag = PinMoverTestTags.STOP,
+                )
+                else -> StartStopButton(
+                    label = stringResource(R.string.start_mock_location),
+                    contentDescription = stringResource(
+                        R.string.start_content_description,
+                        pin?.let(CoordinateFormatter::formatPair).orEmpty(),
+                    ),
+                    onClick = onStart,
+                    enabled = setupReady && pin != null && !stopping,
+                    loading = stopping,
+                    testTag = PinMoverTestTags.START,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun statusLine(status: MockEngineStatus): String = when (status) {
+    MockEngineStatus.Idle -> stringResource(R.string.status_idle)
+    is MockEngineStatus.Starting -> stringResource(
+        R.string.status_starting,
+        CoordinateFormatter.formatPair(status.coordinate),
+    )
+    is MockEngineStatus.Running -> {
+        val pair = CoordinateFormatter.formatPair(status.coordinate)
+        if (status.fusedMockActive) {
+            stringResource(R.string.status_running_fused, pair)
+        } else {
+            stringResource(R.string.status_running_providers, pair)
+        }
+    }
+    MockEngineStatus.Stopping -> stringResource(R.string.status_stopping)
+    MockEngineStatus.BlockedNotMockApp -> stringResource(R.string.status_blocked_mock_app)
+    is MockEngineStatus.Failed -> stringResource(R.string.status_failed, status.message)
+}

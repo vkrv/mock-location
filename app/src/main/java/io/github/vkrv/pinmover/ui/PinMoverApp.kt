@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,9 +27,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vkrv.pinmover.R
-import io.github.vkrv.pinmover.domain.CoordinateError
-import io.github.vkrv.pinmover.domain.CoordinateParseResult
-import io.github.vkrv.pinmover.domain.CoordinateParser
 import io.github.vkrv.pinmover.domain.GeoCoordinate
 import io.github.vkrv.pinmover.domain.SetupEvaluator
 import io.github.vkrv.pinmover.domain.SetupIssue
@@ -38,7 +37,10 @@ import io.github.vkrv.pinmover.service.MockLocationService
 import io.github.vkrv.pinmover.setup.AndroidSetupChecker
 import io.github.vkrv.pinmover.setup.SetupIntents
 import io.github.vkrv.pinmover.setup.SetupPreferences
-import io.github.vkrv.pinmover.ui.home.EngineHomeScreen
+import io.github.vkrv.pinmover.ui.home.MapHomeScreen
+import io.github.vkrv.pinmover.ui.settings.EmptyDestinationScreen
+import io.github.vkrv.pinmover.ui.settings.LicenseScreen
+import io.github.vkrv.pinmover.ui.settings.SettingsScreen
 import io.github.vkrv.pinmover.ui.setup.GuidedSetupScreen
 
 private enum class AppGate {
@@ -47,7 +49,7 @@ private enum class AppGate {
 }
 
 @Composable
-fun PinMoverApp() {
+fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     val context = LocalContext.current
     val activity = context as? android.app.Activity
     val preferences = remember { SetupPreferences(context) }
@@ -59,22 +61,12 @@ fun PinMoverApp() {
     var setupStep by rememberSaveable { mutableStateOf(initialStep(preferences, evaluation).name) }
     var intentFailed by rememberSaveable { mutableStateOf(false) }
     var mockAppRevoked by rememberSaveable { mutableStateOf(false) }
-
-    var latitude by rememberSaveable { mutableStateOf("") }
-    var longitude by rememberSaveable { mutableStateOf("") }
-    var resultMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var resultIsError by rememberSaveable { mutableStateOf(false) }
-    var pendingStart by rememberSaveable { mutableStateOf(false) }
+    var destination by rememberSaveable { mutableStateOf(HomeDestination.Map.name) }
+    var licensesOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingStartLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var pendingStartLon by rememberSaveable { mutableStateOf<Double?>(null) }
 
     val engineStatus by MockEngineStore.status.collectAsStateWithLifecycle()
-
-    val emptyMessage = stringResource(R.string.error_empty)
-    val notANumberMessage = stringResource(R.string.error_not_a_number)
-    val latitudeRangeMessage = stringResource(R.string.error_latitude_range)
-    val longitudeRangeMessage = stringResource(R.string.error_longitude_range)
-    val permissionDeniedMessage = stringResource(R.string.error_location_permission)
-    val locationDisabledMessage = stringResource(R.string.error_location_disabled)
-    val blockedStartMessage = stringResource(R.string.home_blocked_start)
 
     fun refreshSetup() {
         val previousMockSelected = facts.mockLocationAppSelected
@@ -121,38 +113,11 @@ fun PinMoverApp() {
         }
     }
 
-    fun parseOrError(): GeoCoordinate? {
-        return when (val parsed = CoordinateParser.parse(latitude, longitude)) {
-            is CoordinateParseResult.Success -> {
-                resultIsError = false
-                resultMessage = null
-                parsed.coordinate
-            }
-            is CoordinateParseResult.Failure -> {
-                resultIsError = true
-                resultMessage = when (parsed.error) {
-                    CoordinateError.EMPTY -> emptyMessage
-                    CoordinateError.NOT_A_NUMBER -> notANumberMessage
-                    CoordinateError.LATITUDE_OUT_OF_RANGE -> latitudeRangeMessage
-                    CoordinateError.LONGITUDE_OUT_OF_RANGE -> longitudeRangeMessage
-                }
-                null
-            }
-        }
-    }
-
     fun startEngine(coordinate: GeoCoordinate) {
         refreshSetup()
         if (!evaluation.ready) {
-            resultIsError = true
-            resultMessage = blockedStartMessage
             gate = AppGate.Setup.name
             setupStep = evaluation.firstIncompleteStep.name
-            return
-        }
-        if (!facts.deviceLocationEnabled) {
-            resultIsError = true
-            resultMessage = locationDisabledMessage
             return
         }
         MockLocationService.start(context, coordinate)
@@ -160,29 +125,23 @@ fun PinMoverApp() {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { grants ->
+    ) {
         preferences.locationPermissionRequested = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             preferences.notificationPermissionRequested = true
         }
         refreshSetup()
-        val locationGranted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            ) == PackageManager.PERMISSION_GRANTED
-        if (pendingStart) {
-            pendingStart = false
-            if (!locationGranted) {
-                resultIsError = true
-                resultMessage = permissionDeniedMessage
-            } else {
-                parseOrError()?.let(::startEngine)
-            }
+        val pending = pendingStartLat?.let { lat ->
+            pendingStartLon?.let { lon -> GeoCoordinate(lat, lon) }
+        }
+        pendingStartLat = null
+        pendingStartLon = null
+        if (pending != null && evaluation.ready) {
+            startEngine(pending)
         }
     }
 
-    fun requestPermissionsThenStart() {
+    fun requestPermissionsThenStart(coordinate: GeoCoordinate) {
         val needed = buildList {
             if (ContextCompat.checkSelfPermission(
                     context,
@@ -201,9 +160,10 @@ fun PinMoverApp() {
             }
         }
         if (needed.isEmpty()) {
-            parseOrError()?.let(::startEngine)
+            startEngine(coordinate)
         } else {
-            pendingStart = true
+            pendingStartLat = coordinate.latitude
+            pendingStartLon = coordinate.longitude
             permissionLauncher.launch(needed.toTypedArray())
         }
     }
@@ -244,7 +204,7 @@ fun PinMoverApp() {
         }
     }
 
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
@@ -259,42 +219,63 @@ fun PinMoverApp() {
                 onFinished = {
                     refreshSetup()
                     gate = AppGate.Home.name
+                    destination = HomeDestination.Map.name
                 },
                 onRefresh = { refreshSetup() },
                 intentFailed = intentFailed,
                 onIntentFailed = { intentFailed = true },
             )
         } else {
-            EngineHomeScreen(
-                latitude = latitude,
-                longitude = longitude,
-                onLatitudeChange = { latitude = it },
-                onLongitudeChange = { longitude = it },
-                resultMessage = resultMessage,
-                resultIsError = resultIsError,
-                engineStatus = engineStatus,
-                evaluation = evaluation,
-                mockAppRevoked = mockAppRevoked || engineStatus is MockEngineStatus.BlockedNotMockApp,
-                onStart = {
-                    if (parseOrError() != null) {
-                        if (!evaluation.ready) {
-                            resultIsError = true
-                            resultMessage = blockedStartMessage
-                            openSetup(evaluation.firstIncompleteStep)
-                        } else {
-                            requestPermissionsThenStart()
-                        }
-                    }
+            val current = HomeDestination.valueOf(destination)
+            PinMoverAppScaffold(
+                destination = current,
+                onDestination = {
+                    destination = it.name
+                    licensesOpen = false
                 },
-                onStop = { MockLocationService.stop(context) },
-                onFinishSetup = { openSetup(evaluation.firstIncompleteStep) },
-                onFixIssue = ::handleFix,
-            )
+                hideNavigation = licensesOpen,
+            ) {
+                when {
+                    licensesOpen -> LicenseScreen(onBack = { licensesOpen = false })
+                    current == HomeDestination.Map -> MapHomeScreen(
+                        darkTheme = darkTheme,
+                        engineStatus = engineStatus,
+                        evaluation = evaluation,
+                        mockAppRevoked = mockAppRevoked ||
+                            engineStatus is MockEngineStatus.BlockedNotMockApp,
+                        onStart = { coordinate ->
+                            if (!evaluation.ready) {
+                                openSetup(evaluation.firstIncompleteStep)
+                            } else {
+                                requestPermissionsThenStart(coordinate)
+                            }
+                        },
+                        onStop = { MockLocationService.stop(context) },
+                        onFinishSetup = { openSetup(evaluation.firstIncompleteStep) },
+                        onFixIssue = ::handleFix,
+                    )
+                    current == HomeDestination.Places -> EmptyDestinationScreen(
+                        title = stringResource(R.string.nav_places),
+                        body = stringResource(R.string.places_empty),
+                    )
+                    current == HomeDestination.Routes -> EmptyDestinationScreen(
+                        title = stringResource(R.string.nav_routes),
+                        body = stringResource(R.string.routes_empty),
+                    )
+                    else -> SettingsScreen(
+                        onOpenSetup = { openSetup(evaluation.firstIncompleteStep) },
+                        onOpenLicenses = { licensesOpen = true },
+                    )
+                }
+            }
         }
     }
 }
 
-private fun initialGate(preferences: SetupPreferences, evaluation: io.github.vkrv.pinmover.domain.SetupEvaluation): AppGate {
+private fun initialGate(
+    preferences: SetupPreferences,
+    evaluation: io.github.vkrv.pinmover.domain.SetupEvaluation,
+): AppGate {
     if (evaluation.ready) {
         preferences.markFlowFinished()
         return AppGate.Home
@@ -305,7 +286,10 @@ private fun initialGate(preferences: SetupPreferences, evaluation: io.github.vkr
     return AppGate.Setup
 }
 
-private fun initialStep(preferences: SetupPreferences, evaluation: io.github.vkrv.pinmover.domain.SetupEvaluation): SetupStep {
+private fun initialStep(
+    preferences: SetupPreferences,
+    evaluation: io.github.vkrv.pinmover.domain.SetupEvaluation,
+): SetupStep {
     if (!preferences.welcomeSeen) return SetupStep.Welcome
     return evaluation.firstIncompleteStep
 }

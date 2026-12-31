@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import io.github.vkrv.pinmover.map.MapPreferences
 import io.github.vkrv.pinmover.setup.SetupPreferences
 
 object DeviceSetup {
@@ -75,6 +76,7 @@ object DeviceSetup {
         grantLocationPermission()
         grantNotificationPermission()
         SetupPreferences(context).markFlowFinished()
+        MapPreferences(context).clear()
     }
 
     fun restoreDefaults() {

@@ -26,7 +26,9 @@ import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.components.PermissionRationale
 import io.github.vkrv.pinmover.ui.components.SetupCheckRow
 import io.github.vkrv.pinmover.ui.components.SetupInstructionCard
+import io.github.vkrv.pinmover.ui.components.SetupStatusKind
 import io.github.vkrv.pinmover.ui.components.SetupStepScaffold
+import io.github.vkrv.pinmover.ui.components.WelcomeBrandMark
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 
 @Composable
@@ -55,14 +57,13 @@ fun GuidedSetupScreen(
         onRefresh()
     }
 
-    val progress = if (step == SetupStep.Welcome) {
+    val numbered = if (step == SetupStep.Welcome) {
         null
     } else {
-        stringResource(
-            R.string.setup_progress,
-            evaluation.numberedProgress.coerceAtLeast(SetupEvaluator.numberedProgress(step)),
-            evaluation.numberedTotal,
-        )
+        evaluation.numberedProgress.coerceAtLeast(SetupEvaluator.numberedProgress(step))
+    }
+    val progressLabel = numbered?.let {
+        stringResource(R.string.setup_progress, it, evaluation.numberedTotal)
     }
 
     fun goBack() {
@@ -85,7 +86,9 @@ fun GuidedSetupScreen(
     when (step) {
         SetupStep.Welcome -> SetupStepScaffold(
             title = stringResource(R.string.setup_welcome_title),
-            progressLabel = progress,
+            progressCurrent = null,
+            progressTotal = evaluation.numberedTotal,
+            progressLabel = null,
             onBack = null,
             primaryLabel = stringResource(R.string.setup_continue),
             onPrimary = {
@@ -101,6 +104,9 @@ fun GuidedSetupScreen(
             primaryTag = PinMoverTestTags.SETUP_CONTINUE,
             secondaryTag = PinMoverTestTags.SETUP_NOT_NOW,
         ) {
+            WelcomeBrandMark(
+                contentDescription = stringResource(R.string.setup_welcome_illustration),
+            )
             Text(
                 text = stringResource(R.string.setup_welcome_body),
                 style = MaterialTheme.typography.bodyLarge,
@@ -131,6 +137,8 @@ fun GuidedSetupScreen(
                         R.string.setup_developer_title
                     },
                 ),
+                progressCurrent = 1,
+                progressTotal = evaluation.numberedTotal,
                 progressLabel = stringResource(R.string.setup_progress, 1, evaluation.numberedTotal),
                 onBack = ::goBack,
                 primaryLabel = if (unavailable) {
@@ -159,10 +167,15 @@ fun GuidedSetupScreen(
                 } else {
                     null
                 },
-                statusText = when {
+                statusLabel = when {
                     unavailable -> stringResource(R.string.setup_status_unavailable)
                     facts.developerOptionsEnabled -> stringResource(R.string.setup_status_on)
                     else -> stringResource(R.string.setup_status_off)
+                },
+                statusKind = when {
+                    unavailable -> SetupStatusKind.Warning
+                    facts.developerOptionsEnabled -> SetupStatusKind.Done
+                    else -> SetupStatusKind.Needed
                 },
             ) {
                 if (unavailable) {
@@ -208,6 +221,8 @@ fun GuidedSetupScreen(
 
         SetupStep.MockLocationApp -> SetupStepScaffold(
             title = stringResource(R.string.setup_mock_title),
+            progressCurrent = 2,
+            progressTotal = evaluation.numberedTotal,
             progressLabel = stringResource(R.string.setup_progress, 2, evaluation.numberedTotal),
             onBack = ::goBack,
             primaryLabel = if (facts.mockLocationAppSelected) {
@@ -235,10 +250,15 @@ fun GuidedSetupScreen(
             } else {
                 null
             },
-            statusText = if (facts.mockLocationAppSelected) {
+            statusLabel = if (facts.mockLocationAppSelected) {
                 stringResource(R.string.setup_status_checked)
             } else {
                 stringResource(R.string.setup_status_not_selected)
+            },
+            statusKind = if (facts.mockLocationAppSelected) {
+                SetupStatusKind.Done
+            } else {
+                SetupStatusKind.Needed
             },
         ) {
             Text(
@@ -272,6 +292,8 @@ fun GuidedSetupScreen(
             val permanentlyDenied = facts.coarseLocationPermanentlyDenied
             SetupStepScaffold(
                 title = stringResource(R.string.setup_location_title),
+                progressCurrent = 3,
+                progressTotal = evaluation.numberedTotal,
                 progressLabel = stringResource(R.string.setup_progress, 3, evaluation.numberedTotal),
                 onBack = ::goBack,
                 primaryLabel = when {
@@ -303,10 +325,15 @@ fun GuidedSetupScreen(
                 } else {
                     null
                 },
-                statusText = when {
+                statusLabel = when {
                     facts.coarseLocationGranted -> stringResource(R.string.setup_status_allowed)
                     permanentlyDenied -> stringResource(R.string.setup_status_denied)
                     else -> stringResource(R.string.setup_status_needed)
+                },
+                statusKind = when {
+                    facts.coarseLocationGranted -> SetupStatusKind.Done
+                    permanentlyDenied -> SetupStatusKind.Needed
+                    else -> SetupStatusKind.Needed
                 },
             ) {
                 PermissionRationale(
@@ -323,6 +350,8 @@ fun GuidedSetupScreen(
 
         SetupStep.DeviceLocation -> SetupStepScaffold(
             title = stringResource(R.string.setup_device_location_title),
+            progressCurrent = 4,
+            progressTotal = evaluation.numberedTotal,
             progressLabel = stringResource(R.string.setup_progress, 4, evaluation.numberedTotal),
             onBack = ::goBack,
             primaryLabel = if (facts.deviceLocationEnabled) {
@@ -337,10 +366,15 @@ fun GuidedSetupScreen(
                     SetupIntents.launch(context, SetupIntents.locationSource())
                 }
             },
-            statusText = if (facts.deviceLocationEnabled) {
+            statusLabel = if (facts.deviceLocationEnabled) {
                 stringResource(R.string.setup_status_on)
             } else {
                 stringResource(R.string.setup_status_off)
+            },
+            statusKind = if (facts.deviceLocationEnabled) {
+                SetupStatusKind.Done
+            } else {
+                SetupStatusKind.Needed
             },
         ) {
             Text(
@@ -351,6 +385,8 @@ fun GuidedSetupScreen(
 
         SetupStep.Notifications -> SetupStepScaffold(
             title = stringResource(R.string.setup_notifications_title),
+            progressCurrent = 5,
+            progressTotal = evaluation.numberedTotal,
             progressLabel = stringResource(R.string.setup_progress, 5, evaluation.numberedTotal),
             onBack = ::goBack,
             primaryLabel = when {
@@ -383,10 +419,15 @@ fun GuidedSetupScreen(
             } else {
                 null
             },
-            statusText = if (facts.notificationsGranted) {
+            statusLabel = if (facts.notificationsGranted) {
                 stringResource(R.string.setup_status_allowed)
             } else {
                 stringResource(R.string.setup_status_denied)
+            },
+            statusKind = if (facts.notificationsGranted) {
+                SetupStatusKind.Done
+            } else {
+                SetupStatusKind.Warning
             },
         ) {
             Text(
@@ -404,6 +445,8 @@ fun GuidedSetupScreen(
 
         SetupStep.Ready -> SetupStepScaffold(
             title = stringResource(R.string.setup_ready_title),
+            progressCurrent = 6,
+            progressTotal = evaluation.numberedTotal,
             progressLabel = stringResource(R.string.setup_progress, 6, evaluation.numberedTotal),
             onBack = ::goBack,
             primaryLabel = stringResource(R.string.setup_go_to_map),
@@ -414,11 +457,12 @@ fun GuidedSetupScreen(
             primaryEnabled = evaluation.ready,
             stepTag = PinMoverTestTags.SETUP_READY,
             primaryTag = PinMoverTestTags.SETUP_GO_TO_MAP,
-            statusText = if (evaluation.ready) {
+            statusLabel = if (evaluation.ready) {
                 stringResource(R.string.setup_status_ready)
             } else {
                 stringResource(R.string.setup_status_needed)
             },
+            statusKind = if (evaluation.ready) SetupStatusKind.Done else SetupStatusKind.Needed,
         ) {
             Text(
                 text = stringResource(R.string.setup_ready_body),

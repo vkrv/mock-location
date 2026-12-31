@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
@@ -49,8 +48,8 @@ class SetupChecksTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Select PinMover as the mock location app").assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_PROGRESS).assertIsDisplayed()
-        composeRule.onNodeWithText("2/6").assertIsDisplayed()
-        composeRule.onNodeWithText("Status: Not selected yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Step 2 of 6").assertIsDisplayed()
+        composeRule.onNodeWithText("Not selected yet").assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_PRIMARY)
             .assertIsDisplayed()
             .assertTextEquals("Open Developer options")
@@ -67,7 +66,7 @@ class SetupChecksTest {
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_PRIMARY)
             .assertIsDisplayed()
             .assertTextEquals("Open About phone")
-        composeRule.onNodeWithText("Status: Off").assertIsDisplayed()
+        composeRule.onNodeWithText("Off").assertIsDisplayed()
     }
 
     @Test
@@ -76,7 +75,7 @@ class SetupChecksTest {
         launch()
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_CONTINUE).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Status: Not selected yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Not selected yet").assertIsDisplayed()
 
         DeviceSetup.allowMockApp()
         relaunch()
@@ -87,7 +86,7 @@ class SetupChecksTest {
                 .isEmpty(),
         )
         assertTrue(
-            composeRule.onAllNodesWithText("Status: Not selected yet")
+            composeRule.onAllNodesWithText("Not selected yet")
                 .fetchSemanticsNodes()
                 .isEmpty(),
         )
@@ -97,7 +96,7 @@ class SetupChecksTest {
     fun revokedMockAppShowsRecoveryBanner() {
         DeviceSetup.makeReady()
         launch()
-        composeRule.onNodeWithTag(PinMoverTestTags.START).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.START).assertIsDisplayed()
 
         DeviceSetup.denyMockApp()
         scenario?.onActivity { }
@@ -117,14 +116,14 @@ class SetupChecksTest {
         composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
         composeRule.onNodeWithText("Device location is off.").assertIsDisplayed()
         composeRule.onNodeWithText("Open location settings").assertIsDisplayed()
-        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).assertIsDisplayed()
     }
 
     @Test
     fun readyHomeShowsStartWhenNotificationsAreAllowed() {
         DeviceSetup.makeReady()
         launch()
-        composeRule.onNodeWithTag(PinMoverTestTags.START).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.START).assertIsDisplayed()
     }
 
     @Test
@@ -135,7 +134,7 @@ class SetupChecksTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
-        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).assertIsDisplayed()
     }
 
     private fun launch() {

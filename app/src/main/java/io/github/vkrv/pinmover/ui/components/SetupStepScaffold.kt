@@ -21,12 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
@@ -47,6 +47,8 @@ import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 @Composable
 fun SetupStepScaffold(
     title: String,
+    progressCurrent: Int?,
+    progressTotal: Int,
     progressLabel: String?,
     onBack: (() -> Unit)?,
     primaryLabel: String,
@@ -55,7 +57,8 @@ fun SetupStepScaffold(
     primaryEnabled: Boolean = true,
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null,
-    statusText: String? = null,
+    statusLabel: String? = null,
+    statusKind: SetupStatusKind = SetupStatusKind.Needed,
     stepTag: String = PinMoverTestTags.SETUP_STEP,
     primaryTag: String = PinMoverTestTags.SETUP_PRIMARY,
     secondaryTag: String = PinMoverTestTags.SETUP_SECONDARY,
@@ -69,12 +72,7 @@ fun SetupStepScaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.setup_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
+                title = { },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(
@@ -88,18 +86,6 @@ fun SetupStepScaffold(
                                 contentDescription = stringResource(R.string.setup_back),
                             )
                         }
-                    }
-                },
-                actions = {
-                    if (progressLabel != null) {
-                        Text(
-                            text = progressLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier
-                                .padding(end = spacing.md)
-                                .testTag(PinMoverTestTags.SETUP_PROGRESS)
-                                .semantics { contentDescription = progressLabel },
-                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -149,19 +135,23 @@ fun SetupStepScaffold(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            Spacer(modifier = Modifier.height(spacing.xs))
+            if (progressCurrent != null && progressLabel != null) {
+                SetupProgressIndicator(
+                    current = progressCurrent,
+                    total = progressTotal,
+                    label = progressLabel,
+                )
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmallEmphasized,
                 modifier = Modifier.testTag(PinMoverTestTags.SETUP_TITLE),
             )
             content()
-            if (statusText != null) {
-                Text(
-                    text = stringResource(R.string.setup_status_label, statusText),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(PinMoverTestTags.SETUP_STATUS),
+            if (statusLabel != null) {
+                SetupStatusChip(
+                    label = statusLabel,
+                    kind = statusKind,
                 )
             }
             Spacer(modifier = Modifier.height(spacing.md))
@@ -226,10 +216,20 @@ fun SetupCheckRow(
     warning: Boolean = false,
 ) {
     val spacing = PinMoverThemeTokens.spacing
-    val color = when {
-        warning -> MaterialTheme.colorScheme.secondary
-        checked -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.error
+    val kind = when {
+        warning -> SetupStatusKind.Warning
+        checked -> SetupStatusKind.Done
+        else -> SetupStatusKind.Needed
+    }
+    val color = when (kind) {
+        SetupStatusKind.Done -> MaterialTheme.colorScheme.primary
+        SetupStatusKind.Needed -> MaterialTheme.colorScheme.error
+        SetupStatusKind.Warning -> MaterialTheme.colorScheme.secondary
+    }
+    val icon = when (kind) {
+        SetupStatusKind.Done -> Icons.Rounded.CheckCircle
+        SetupStatusKind.Needed -> Icons.Rounded.ErrorOutline
+        SetupStatusKind.Warning -> Icons.Rounded.WarningAmber
     }
     Row(
         modifier = modifier
@@ -238,32 +238,15 @@ fun SetupCheckRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        Text(
-            text = if (checked && !warning) "✓" else if (warning) "!" else "•",
-            color = color,
-            style = MaterialTheme.typography.titleLargeEmphasized,
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
         )
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-    }
-}
-
-@Composable
-fun OutlinedSetupAction(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val spacing = PinMoverThemeTokens.spacing
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = spacing.minTouch),
-    ) {
-        Text(label)
     }
 }

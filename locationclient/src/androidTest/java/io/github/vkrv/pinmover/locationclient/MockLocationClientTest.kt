@@ -238,21 +238,23 @@ class MockLocationClientTest {
             }
         }
         if (dumpHierarchy().contains("pinmover_start") || dumpHierarchy().contains("Mocking")) return
-        throw AssertionError("PinMover did not reach the coordinate screen after setup")
+        throw AssertionError("PinMover did not reach the map home after setup")
     }
 
     private fun startPinMoverFromUi() {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
-        waitForUiText("PinMover")
+        waitForMapOrSetup()
         completeSetupIfNeeded()
+        tapResource("pinmover_enter_coordinates")
         typeIntoField("pinmover_latitude", MOCK_LAT_TEXT)
         typeIntoField("pinmover_longitude", MOCK_LON_TEXT)
+        tapResource("pinmover_confirm_coordinates")
         tapResource("pinmover_start")
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             val xml = dumpHierarchy()
-            if (xml.contains("Mocking")) return
+            if (xml.contains("Mock location on") || xml.contains("Mocking")) return
             if (xml.contains("not the selected mock location app")) {
                 throw AssertionError("PinMover started but was not the selected mock location app")
             }
@@ -322,9 +324,29 @@ class MockLocationClientTest {
     private fun hideKeyboard() {
         val dump = shell("dumpsys input_method")
         if (dump.contains("mInputShown=true")) {
-            device.pressBack()
+            // BACK would dismiss the coordinate sheet. Escape hides the IME.
+            shell("input keyevent KEYCODE_ESCAPE")
             SystemClock.sleep(300)
         }
+    }
+
+    private fun waitForMapOrSetup() {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val xml = dumpHierarchy()
+            if (xml.contains("pinmover_search") ||
+                xml.contains("pinmover_setup_welcome") ||
+                xml.contains("pinmover_setup_continue") ||
+                xml.contains("pinmover_start") ||
+                xml.contains("pinmover_finish_setup")
+            ) {
+                return
+            }
+            SystemClock.sleep(300)
+        }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "PinMover map home or setup did not appear\n$xml")
+        throw AssertionError("PinMover map home or setup did not appear")
     }
 
     private fun waitForUiText(text: String) {
