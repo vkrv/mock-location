@@ -39,5 +39,7 @@ sealed interface MockEngineEvent {
 
     data class FusedMockChanged(val fusedMockActive: Boolean) : MockEngineEvent
 
+    data class CoordinateUpdated(val coordinate: GeoCoordinate) : MockEngineEvent
+
     data object Reset : MockEngineEvent
 }

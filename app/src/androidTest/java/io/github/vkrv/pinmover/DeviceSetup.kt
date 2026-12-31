@@ -83,7 +83,11 @@ object DeviceSetup {
         SetupPreferences(context).markFlowFinished()
         MapPreferences(context).clear()
         val places = PinMoverApplication.repository(context)
-        runBlocking { places.clearAll() }
+        val routes = PinMoverApplication.routes(context)
+        runBlocking {
+            places.clearAll()
+            routes.clearAll()
+        }
     }
 
     fun restoreDefaults() {

@@ -66,6 +66,11 @@ class MockEngineStateMachine(
                     is MockEngineStatus.Running -> current.copy(fusedMockActive = event.fusedMockActive)
                     else -> current
                 }
+                is MockEngineEvent.CoordinateUpdated -> when (current) {
+                    is MockEngineStatus.Running -> current.copy(coordinate = event.coordinate)
+                    is MockEngineStatus.Starting -> current.copy(coordinate = event.coordinate)
+                    else -> current
+                }
                 MockEngineEvent.Reset -> when (current) {
                     MockEngineStatus.BlockedNotMockApp,
                     is MockEngineStatus.Failed,

@@ -19,6 +19,8 @@
     <string name="status_starting_short">Starting mock location</string>
     <string name="status_running_fused">Mocking %1$s on GPS, network, and fused providers.</string>
     <string name="status_running_providers">Mocking %1$s on GPS and network providers. Fused mock mode is unavailable.</string>
+    <string name="status_running_fused_short">GPS, network, and fused providers.</string>
+    <string name="status_running_providers_short">GPS and network providers. Fused mock mode is unavailable.</string>
     <string name="status_stopping">Stopping and restoring the real location…</string>
     <string name="status_blocked_mock_app">PinMover is not the selected mock location app. Choose it in Developer options, then start again.</string>
     <string name="status_failed">Could not mock location: %1$s</string>
@@ -32,6 +34,7 @@
     <string name="notification_channel_description">Shown while PinMover is feeding a mock location.</string>
     <string name="notification_title">PinMover is mocking location</string>
     <string name="notification_text">Holding %1$s</string>
+    <string name="notification_text_route">%1$s · %2$d%%</string>
 
     <string name="setup_title">Setup</string>
     <string name="setup_progress">Step %1$d of %2$d</string>
@@ -149,6 +152,39 @@
     <string name="places_deleted">Place deleted</string>
     <string name="places_undo">Undo</string>
     <string name="routes_empty">Save a route or import a GPX file.</string>
+    <string name="routes_empty_title">No routes yet</string>
+    <string name="routes_new">New route</string>
+    <string name="routes_import_gpx">Import GPX</string>
+    <string name="routes_import_error_title">Could not import GPX</string>
+    <string name="routes_import_dismiss">Dismiss</string>
+    <string name="routes_deleted">Route deleted</string>
+    <string name="routes_action_start">Start route</string>
+    <plurals name="routes_waypoint_count">
+        <item quantity="one">%d waypoint</item>
+        <item quantity="other">%d waypoints</item>
+    </plurals>
+    <string name="route_editor_title">Route editor</string>
+    <string name="route_editor_map">Route map. Tap to add a waypoint.</string>
+    <string name="route_editor_hint">Tap the map to add waypoints. %d placed.</string>
+    <string name="route_name_label">Route name</string>
+    <string name="route_add_coordinates">Add waypoint by coordinates</string>
+    <string name="route_undo">Undo last waypoint change</string>
+    <string name="route_speed_walk">Walk</string>
+    <string name="route_speed_cycle">Cycle</string>
+    <string name="route_speed_drive">Drive</string>
+    <string name="route_speed_custom">Custom speed %1$.1f m/s</string>
+    <string name="route_loop">Loop</string>
+    <string name="route_reverse">Reverse</string>
+    <string name="route_save">Save</string>
+    <string name="route_start">Start route</string>
+    <string name="playback_rewind">Rewind</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_resume">Resume</string>
+    <string name="playback_fast_forward">Fast-forward</string>
+    <string name="playback_paused_chip">Paused</string>
+    <string name="playback_progress">Waypoint %1$d of %2$d · %3$s left · %4$s</string>
+    <string name="playback_loop_count">Loop %1$d</string>
+    <string name="playback_rate">%1$s</string>
     <string name="search_placeholder">Search a place or paste coordinates</string>
     <string name="search_title">Search</string>
     <string name="search_attribution">Search data © OpenStreetMap contributors</string>

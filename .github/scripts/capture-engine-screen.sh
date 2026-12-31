@@ -121,7 +121,7 @@ deadline = time.time() + 20
 while time.time() < deadline:
     root = dump_ui()
     texts = " ".join(node.attrib.get("text", "") for node in root.iter("node"))
-    if "Mocking" in texts:
+    if "Mock location on" in texts or "Mocking" in texts:
         print("Engine is running")
         sys.exit(0)
     subprocess.check_call(["adb", "shell", "input", "swipe", "540", "1400", "540", "500", "200"])
