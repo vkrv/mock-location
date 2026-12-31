@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run PinMover UI tests, then the separate location-client tests, then capture
+# a screenshot of the engine running.
+set -euo pipefail
+
+API_LEVEL="${1:?API level is required}"
+PINMOVER="io.github.vkrv.pinmover"
+CLIENT="io.github.vkrv.pinmover.locationclient"
+
+enable_location() {
+  adb shell settings put secure location_mode 3 || true
+  adb shell cmd location set-location-enabled true || true
+}
+
+grant_runtime_permissions() {
+  adb shell pm grant "$PINMOVER" android.permission.ACCESS_COARSE_LOCATION || true
+  adb shell pm grant "$CLIENT" android.permission.ACCESS_FINE_LOCATION || true
+  adb shell pm grant "$CLIENT" android.permission.ACCESS_COARSE_LOCATION || true
+  if [ "$API_LEVEL" -ge 33 ]; then
+    adb shell pm grant "$PINMOVER" android.permission.POST_NOTIFICATIONS || true
+  fi
+}
+
+select_mock_app() {
+  adb shell appops set "$PINMOVER" android:mock_location allow
+  adb shell appops get "$PINMOVER" android:mock_location
+}
+
+echo "Preparing emulator for mock-location tests on API ${API_LEVEL}"
+adb wait-for-device
+enable_location
+
+./gradlew --no-daemon :app:installDebug :app:installDebugAndroidTest
+grant_runtime_permissions
+./gradlew --no-daemon :app:connectedDebugAndroidTest
+
+# connectedAndroidTest uninstalls the apps under test. Reinstall both packages
+# before the separate client proves that another UID can read the mock.
+./gradlew --no-daemon :app:installDebug :locationclient:installDebug :locationclient:installDebugAndroidTest
+enable_location
+grant_runtime_permissions
+select_mock_app
+./gradlew --no-daemon :locationclient:connectedDebugAndroidTest
+
+bash .github/scripts/capture-engine-screen.sh "$API_LEVEL"
