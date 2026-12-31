@@ -39,14 +39,27 @@ object OverlayDump {
         view.post(writer)
         view.postDelayed(writer, 250)
         view.postDelayed(writer, 800)
+        view.postDelayed(writer, 1_600)
         view.viewTreeObserver.addOnGlobalLayoutListener { write(view.context) }
     }
 
     @Synchronized
     fun write(context: Context) {
+        val xml = runCatching { buildXml() }.getOrElse { error ->
+            "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>" +
+                "<hierarchy rotation=\"0\" error=\"${escape(error.toString())}\" />"
+        }
+        val app = context.applicationContext
+        File(app.filesDir, FILE_NAME).writeText(xml)
+        app.getExternalFilesDir(null)?.let { dir ->
+            File(dir, FILE_NAME).writeText(xml)
+        }
+    }
+
+    private fun buildXml(): String {
         val nodes = mutableListOf<DumpNode>()
         views.toList().forEach { view -> collect(view, nodes) }
-        val xml = buildString {
+        return buildString {
             append("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>")
             append("<hierarchy rotation=\"0\">")
             nodes.forEach { node ->
@@ -68,7 +81,6 @@ object OverlayDump {
             }
             append("</hierarchy>")
         }
-        File(context.applicationContext.filesDir, FILE_NAME).writeText(xml)
     }
 
     private fun collect(view: View, out: MutableList<DumpNode>) {
@@ -92,8 +104,11 @@ object OverlayDump {
     private fun walk(info: AccessibilityNodeInfo, out: MutableList<DumpNode>) {
         val bounds = Rect()
         info.getBoundsInScreen(bounds)
+        val testTag = info.extras?.getCharSequence("androidx.compose.ui.semantics.testTag")
+            ?.toString()
+            .orEmpty()
         out += DumpNode(
-            resourceId = info.viewIdResourceName.orEmpty(),
+            resourceId = info.viewIdResourceName?.takeIf { it.isNotBlank() } ?: testTag,
             contentDesc = info.contentDescription?.toString().orEmpty(),
             text = info.text?.toString().orEmpty(),
             bounds = bounds,

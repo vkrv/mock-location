@@ -11,13 +11,23 @@ def adb(*args):
     return subprocess.check_output(["adb", *args], text=True)
 
 
+def overlay_dump_text():
+    commands = [
+        ["adb", "shell", "cat", "/sdcard/Android/data/io.github.vkrv.pinmover/files/overlay-ui.xml"],
+        ["adb", "shell", "run-as", "io.github.vkrv.pinmover", "cat", "files/overlay-ui.xml"],
+    ]
+    for command in commands:
+        try:
+            xml = subprocess.check_output(command, text=True, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            continue
+        if xml.strip():
+            return xml
+    return ""
+
+
 def dump_overlays():
-    try:
-        xml = subprocess.check_output(
-            ["adb", "exec-out", "run-as", "io.github.vkrv.pinmover", "cat", "files/overlay-ui.xml"],
-        )
-    except subprocess.CalledProcessError:
-        return None
+    xml = overlay_dump_text()
     if not xml.strip():
         return None
     try:

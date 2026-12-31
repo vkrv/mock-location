@@ -484,7 +484,9 @@ else:
     windows = subprocess.check_output(["adb", "shell", "dumpsys", "window", "windows"], text=True)
     overlay_lines = [line.strip() for line in windows.splitlines() if "pinmover" in line.lower() or "APPLICATION_OVERLAY" in line or "ty=2038" in line]
     raise SystemExit(
-        f"Playback widget did not appear over the other app ids={ids[:40]} descs={descs[:20]} windows={overlay_lines[:12]}"
+        "Playback widget did not appear over the other app "
+        f"ids={ids[:40]} descs={descs[:20]} windows={overlay_lines[:12]} "
+        f"overlay_dump={ui.overlay_dump_text()[:500]!r}"
     )
 shot("widget-expanded-over-app")
 ui.tap(tag="pinmover_widget_collapse")
@@ -522,7 +524,10 @@ while time.time() < deadline:
 else:
     root = ui.dump_ui()
     ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
-    raise SystemExit(f"Joystick overlay did not appear over the other app ids={ids[:40]}")
+    raise SystemExit(
+        f"Joystick overlay did not appear over the other app ids={ids[:40]} "
+        f"overlay_dump={ui.overlay_dump_text()[:500]!r}"
+    )
 shot("joystick-overlay")
 
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "io.github.vkrv.pinmover/.tile.PinMoverTileService"])
