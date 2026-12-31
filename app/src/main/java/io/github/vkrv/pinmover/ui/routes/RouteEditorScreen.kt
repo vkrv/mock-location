@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -89,7 +90,9 @@ fun RouteEditorScreen(
     var tilesFailed by rememberSaveable { mutableStateOf(false) }
     var coordinateOpen by rememberSaveable { mutableStateOf(false) }
     val camera = waypoints.firstOrNull() ?: GeoCoordinate(48.8584, 2.2945)
-    val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.58f).dp
+    val fontScale = LocalDensity.current.fontScale
+    val sheetFraction = if (fontScale >= 1.5f) 0.80f else 0.58f
+    val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * sheetFraction).dp
 
     fun snapshot() = waypoints.toList()
 
