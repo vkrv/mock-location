@@ -15,7 +15,7 @@ Step 1 of [docs/PLAN.md](docs/PLAN.md) is the foundation: Compose UI, coordinate
 - JDK 21
 - Android SDK with platform 37.2, build-tools 36.0.0, and platform-tools
 
-On a Cloud Agent, SDK setup is in [`.cursor/install-android-sdk.sh`](.cursor/install-android-sdk.sh).
+On a Linux x86_64 Cloud Agent, SDK setup is in [`.cursor/install-android-sdk.sh`](.cursor/install-android-sdk.sh). That script is Linux x86_64 only; on macOS or Windows install the SDK with Android Studio.
 
 ## Build and test
 

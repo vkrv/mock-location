@@ -17,7 +17,7 @@ The GitHub repository is `mock-location`. The app name is PinMover. applicationI
 ## Commands
 
 ```bash
-# SDK (Cloud Agent or a fresh Linux machine)
+# SDK (Linux x86_64 Cloud Agent or a fresh Linux x86_64 machine)
 bash .cursor/install-android-sdk.sh
 
 # Lint, JVM unit tests, debug APK
@@ -34,7 +34,7 @@ bash .cursor/install-android-sdk.sh
 GitHub Actions runs on every pull request and on pushes to `main`:
 
 1. `lintDebug`, `testDebugUnitTest`, `assembleDebug`
-2. Instrumented tests on Google APIs emulators, API 29 and API 37.2
+2. Instrumented tests on Google APIs emulators, API 29 and API 36
 
 Artifacts: debug APK, unit/lint reports, instrumented reports, emulator screenshots.
 

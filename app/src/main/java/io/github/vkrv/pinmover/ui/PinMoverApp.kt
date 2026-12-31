@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.CoordinateError
+import io.github.vkrv.pinmover.domain.CoordinateFormatter
 import io.github.vkrv.pinmover.domain.CoordinateParseResult
 import io.github.vkrv.pinmover.domain.CoordinateParser
 
@@ -121,9 +122,9 @@ fun PinMoverApp() {
                             when (val parsed = CoordinateParser.parse(latitude, longitude)) {
                                 is CoordinateParseResult.Success -> {
                                     resultIsError = false
-                                    resultMessage = successTemplate.format(
-                                        parsed.coordinate.latitude,
-                                        parsed.coordinate.longitude,
+                                    resultMessage = CoordinateFormatter.formatSuccessMessage(
+                                        successTemplate,
+                                        parsed.coordinate,
                                     )
                                 }
                                 is CoordinateParseResult.Failure -> {

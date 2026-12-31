@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
-# Idempotent Android SDK setup for Cloud Agents and local Linux machines.
+# Idempotent Android SDK setup for Linux x86_64 Cloud Agents and Linux machines.
+# This script downloads the Linux command-line tools and is not supported on
+# macOS or Windows. Those hosts should install the SDK with Android Studio.
 set -euo pipefail
+
+if [ "$(uname -s)" != "Linux" ]; then
+  echo "install-android-sdk.sh supports Linux only. Install the Android SDK with Android Studio on this OS." >&2
+  exit 1
+fi
+
+if [ "$(uname -m)" != "x86_64" ]; then
+  echo "install-android-sdk.sh supports Linux x86_64 only." >&2
+  exit 1
+fi
 
 ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 CMDLINE_TOOLS_VERSION="17093898"
@@ -41,4 +53,4 @@ if [ -d "$(pwd)" ] && [ -f settings.gradle.kts ]; then
   printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
 fi
 
-echo "Android SDK ready at $ANDROID_HOME"
+echo "Android SDK ready at $ANDROID_HOME (Linux x86_64)"

@@ -23,10 +23,10 @@ PinMover is an ad-free native Android mock location app for location testing and
 | compileSdk / targetSdk | compileSdk 37.2, targetSdk 36 | Play requires targetSdk 36. Current Compose and AndroidX libraries require compiling against API 37.1 or later, so compileSdk is 37.2. |
 | JDK | 21 | Current LTS available on GitHub-hosted runners and this environment. Bytecode target remains 17. |
 | Toolchain | AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2026.12.00 | Current stable releases as of December 2026. AGP 9 built-in Kotlin is used; the Compose compiler plugin pins Kotlin 2.5.0. |
-| CI emulators | API 29 and API 37.2, Google APIs x86_64 | One older and one current Android version. Google APIs images keep later fused-location tests possible. API 37 packages are published as 37.0/37.2, so CI uses 37.2. |
+| CI emulators | API 29 and API 36, Google APIs x86_64 | One older and one current-enough Android version. API 36 matches targetSdk and has a stable Google APIs image. API 37.2 emulator boot on GitHub-hosted runners is not proven here, so CI does not use it yet. |
 | Step 1 permissions | None | The first screen only validates coordinates. Location permissions wait for the engine step. |
 | Maven repositories | Google Maven, Google's Maven Central mirror, then Maven Central | The Google mirror avoids Maven Central 429s seen while bootstrapping this environment. |
-| Cloud agent SDK | `.cursor/install-android-sdk.sh` | Later agents get platform 37.2, build-tools 36.0.0, and platform-tools without a manual SDK install. Nested virtualization is left unset until emulator work on Cloud Agents is requested. |
+| Cloud agent SDK | `.cursor/install-android-sdk.sh` | Linux x86_64 only. Later Linux agents get platform 37.2, build-tools 36.0.0, and platform-tools. macOS and Windows should use Android Studio. Nested virtualization is left unset until emulator work on Cloud Agents is requested. |
 
 ## Play listing notes (step 9)
 
@@ -49,7 +49,7 @@ Acceptance criteria:
 - Material 3 first screen with theme.
 - Coordinate parsing/validation with unit tests.
 - Instrumented UI test that launches the app and checks the first screen.
-- GitHub Actions on every PR and push to `main`: lint, unit tests, assemble, instrumented tests on API 29 and API 37.2 Google APIs emulators.
+- GitHub Actions on every PR and push to `main`: lint, unit tests, assemble, instrumented tests on API 29 and API 36 Google APIs emulators.
 - CI uploads the debug APK, test reports, and an emulator screenshot.
 - README, this plan, AGENTS.md, PR template, and Cloud Agent SDK setup.
 

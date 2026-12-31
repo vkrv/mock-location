@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: ["29", "37.2"]
+        api-level: ["29", "36"]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -92,20 +92,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Ensure command-line tools can install API 37.2 images
-        run: |
-          CMDLINE_ZIP="commandlinetools-linux-17093898_latest.zip"
-          if [ ! -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ] || ! "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null | grep -q "android-37.2"; then
-            tmpdir="$(mktemp -d)"
-            curl -fsSL -o "$tmpdir/$CMDLINE_ZIP" "https://dl.google.com/android/repository/$CMDLINE_ZIP"
-            unzip -q "$tmpdir/$CMDLINE_ZIP" -d "$tmpdir"
-            rm -rf "${ANDROID_HOME}/cmdline-tools/latest"
-            mkdir -p "${ANDROID_HOME}/cmdline-tools"
-            mv "$tmpdir/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest"
-            rm -rf "$tmpdir"
-          fi
-          echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-
       - name: Run instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -117,8 +103,7 @@ jobs:
           disable-animations: true
           script: |
             ./gradlew --no-daemon connectedDebugAndroidTest
-            adb shell am start -W -n io.github.vkrv.pinmover/.MainActivity
-            adb exec-out screencap -p > screenshot-api-${{ matrix.api-level }}.png
+            bash .github/scripts/capture-first-screen.sh ${{ matrix.api-level }}
 
       - name: Upload instrumented test reports
         if: always()
@@ -136,4 +121,4 @@ jobs:
         with:
           name: screenshot-api-${{ matrix.api-level }}
           path: screenshot-api-${{ matrix.api-level }}.png
-          if-no-files-found: warn
+          if-no-files-found: error
