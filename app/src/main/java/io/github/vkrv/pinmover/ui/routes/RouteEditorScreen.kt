@@ -238,25 +238,31 @@ fun RouteEditorScreen(
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(stringResource(R.string.route_loop), modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = loop,
-                                onCheckedChange = { loop = it },
-                                modifier = Modifier.testTag(PinMoverTestTags.ROUTE_LOOP),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(stringResource(R.string.route_reverse), modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = reverse,
-                                onCheckedChange = { reverse = it },
-                                modifier = Modifier.testTag(PinMoverTestTags.ROUTE_REVERSE),
-                            )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.route_loop), modifier = Modifier.weight(1f))
+                                Switch(
+                                    checked = loop,
+                                    onCheckedChange = { loop = it },
+                                    modifier = Modifier.testTag(PinMoverTestTags.ROUTE_LOOP),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.route_reverse), modifier = Modifier.weight(1f))
+                                Switch(
+                                    checked = reverse,
+                                    onCheckedChange = { reverse = it },
+                                    modifier = Modifier.testTag(PinMoverTestTags.ROUTE_REVERSE),
+                                )
+                            }
                         }
                         TextButton(onClick = onImportGpx) {
                             Text(stringResource(R.string.routes_import_gpx))

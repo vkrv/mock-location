@@ -15,6 +15,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -394,22 +395,30 @@ class MockLocationService : Service() {
             .setContentIntent(openApp)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        // Standard notifications show three actions. Stop stays first so a
+        // route session never hides the screen-off Stop control.
+        builder.addAction(0, getString(R.string.stop_mocking), stop)
         if (playback != null) {
             val paused = lastFix?.paused == true
+            val rewind = servicePendingIntent(2, ACTION_REWIND)
+            val togglePause = servicePendingIntent(3, ACTION_TOGGLE_PAUSE)
+            val fastForward = servicePendingIntent(4, ACTION_FAST_FORWARD)
+            val pauseLabel = getString(if (paused) R.string.playback_resume else R.string.playback_pause)
             builder
-                .addAction(0, getString(R.string.playback_rewind), servicePendingIntent(2, ACTION_REWIND))
-                .addAction(
-                    0,
-                    getString(if (paused) R.string.playback_resume else R.string.playback_pause),
-                    servicePendingIntent(3, ACTION_TOGGLE_PAUSE),
-                )
-                .addAction(
-                    0,
-                    getString(R.string.playback_fast_forward),
-                    servicePendingIntent(4, ACTION_FAST_FORWARD),
-                )
+                .addAction(0, getString(R.string.playback_rewind), rewind)
+                .addAction(0, pauseLabel, togglePause)
+                .addAction(0, getString(R.string.playback_fast_forward), fastForward)
+            val expanded = RemoteViews(packageName, R.layout.notification_route_playback).apply {
+                setTextViewText(R.id.notification_pause, pauseLabel)
+                setOnClickPendingIntent(R.id.notification_stop, stop)
+                setOnClickPendingIntent(R.id.notification_rewind, rewind)
+                setOnClickPendingIntent(R.id.notification_pause, togglePause)
+                setOnClickPendingIntent(R.id.notification_fast_forward, fastForward)
+            }
+            builder
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomBigContentView(expanded)
         }
-        builder.addAction(0, getString(R.string.stop_mocking), stop)
         return builder.build()
     }
 

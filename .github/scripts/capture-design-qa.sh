@@ -220,7 +220,7 @@ ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_search")
 wait_for_map_or_fallback()
 # Give vector tiles time to paint when the network can reach OpenFreeMap.
-deadline = time.time() + 16
+deadline = time.time() + 22
 while time.time() < deadline:
     if ui.exists(tag="pinmover_map_fallback") or ui.exists(tag="pinmover_map_ready"):
         break
@@ -233,32 +233,9 @@ ui.wait_for(tag="pinmover_places")
 shot("places-empty")
 ui.tap(tag="pinmover_places_tab_history")
 shot("places-empty-history")
-ui.tap(tag="pinmover_nav_routes")
-ui.wait_for(tag="pinmover_routes")
-shot("routes-empty")
-ui.tap(tag="pinmover_route_new")
-ui.wait_for(tag="pinmover_route_editor")
-shot("route-editor")
-ui.tap(tag="pinmover_route_add_coordinates")
-ui.wait_for(tag="pinmover_latitude")
-ui.type_into("pinmover_latitude", "48.8584")
-ui.type_into("pinmover_longitude", "2.2945")
-ui.tap(tag="pinmover_confirm_coordinates")
-ui.tap(tag="pinmover_route_add_coordinates")
-ui.wait_for(tag="pinmover_latitude")
-ui.type_into("pinmover_latitude", "48.8602")
-ui.type_into("pinmover_longitude", "2.2978")
-ui.tap(tag="pinmover_confirm_coordinates")
-time.sleep(0.8)
-shot("route-editor-waypoints")
-# Leave the editor without saving so later map shots stay on a pin session.
-if ui.exists(tag="pinmover_setup_back"):
-    pass
-subprocess = __import__("subprocess")
-subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
-time.sleep(0.5)
 ui.tap(tag="pinmover_nav_map")
 ui.wait_for(tag="pinmover_search")
+wait_for_map_or_fallback()
 
 ui.tap(tag="pinmover_enter_coordinates")
 ui.wait_for(tag="pinmover_latitude")
@@ -267,7 +244,16 @@ ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
 ui.tap(tag="pinmover_confirm_coordinates")
 ui.wait_for(tag="pinmover_pin_coordinate")
-ui.wait_for(tag="pinmover_map_pin", timeout=12)
+deadline = time.time() + 25
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_pin"):
+        break
+    time.sleep(0.4)
+else:
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map pin did not appear texts={texts[:20]} ids={ids[:30]}")
 time.sleep(1)
 shot("map-pin-selected")
 
@@ -357,9 +343,37 @@ def launch_extra(*pairs):
     ]
     if night_mode in ("yes", "no"):
         command.extend(["--es", "pinmover_night_mode", night_mode])
-    command.extend(pairs)
+    quoted = []
+    for item in pairs:
+        if " " in item:
+            quoted.append("'" + item.replace("'", "'\\''") + "'")
+        else:
+            quoted.append(item)
+    command.extend(quoted)
     subprocess.check_call(command)
     time.sleep(1.2)
+
+ui.force_stop()
+ui.launch(night_mode=night_mode)
+ui.wait_for(tag="pinmover_search")
+ui.tap(tag="pinmover_nav_routes")
+ui.wait_for(tag="pinmover_routes")
+shot("routes-empty")
+ui.tap(tag="pinmover_route_new")
+ui.wait_for(tag="pinmover_route_editor")
+shot("route-editor")
+ui.tap(tag="pinmover_route_add_coordinates")
+ui.wait_for(tag="pinmover_latitude")
+ui.type_into("pinmover_latitude", "48.8584")
+ui.type_into("pinmover_longitude", "2.2945")
+ui.tap(tag="pinmover_confirm_coordinates")
+ui.tap(tag="pinmover_route_add_coordinates")
+ui.wait_for(tag="pinmover_latitude")
+ui.type_into("pinmover_latitude", "48.8602")
+ui.type_into("pinmover_longitude", "2.2978")
+ui.tap(tag="pinmover_confirm_coordinates")
+time.sleep(0.8)
+shot("route-editor-waypoints")
 
 ui.force_stop()
 launch_extra("--ez", "pinmover_seed_route", "true")
@@ -417,7 +431,7 @@ command = [
 if night_mode in ("yes", "no"):
     command.extend(["--es", "pinmover_night_mode", night_mode])
 subprocess.check_call(command)
-ui.wait_for(tag="pinmover_map_fallback", timeout=20)
+ui.wait_for(tag="pinmover_map_fallback", timeout=25)
 time.sleep(0.6)
 ui.screenshot(f"{out_dir}/map-offline-fallback-{variant}.png")
 PY

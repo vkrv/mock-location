@@ -168,7 +168,7 @@ fun MapHomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        delay(12_000)
+        delay(20_000)
         if (!tilesReady && !tilesFailed) {
             tilesFailed = true
         }
