@@ -30,14 +30,22 @@ class MockLocationEngine(
         private set
 
     fun start(coordinate: GeoCoordinate) {
+        start(coordinate, MockFixSpec.SPEED_MPS, MockFixSpec.BEARING_DEGREES)
+    }
+
+    fun start(coordinate: GeoCoordinate, speedMps: Float, bearingDegrees: Float) {
         testProviders.start()
-        val sample = factory.sample(coordinate)
+        val sample = factory.sample(coordinate, speedMps, bearingDegrees)
         testProviders.push { provider -> AndroidLocationMapper.toLocation(sample, provider) }
         fusedMockActive = enableFusedMock(sample)
     }
 
     fun pushOnce(coordinate: GeoCoordinate) {
-        val sample = factory.sample(coordinate)
+        pushOnce(coordinate, MockFixSpec.SPEED_MPS, MockFixSpec.BEARING_DEGREES)
+    }
+
+    fun pushOnce(coordinate: GeoCoordinate, speedMps: Float, bearingDegrees: Float) {
+        val sample = factory.sample(coordinate, speedMps, bearingDegrees)
         testProviders.push { provider -> AndroidLocationMapper.toLocation(sample, provider) }
         pushFused(sample)
     }

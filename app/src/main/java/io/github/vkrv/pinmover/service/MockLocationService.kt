@@ -15,6 +15,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -28,12 +29,17 @@ import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.MockLocationEngine
 import io.github.vkrv.pinmover.engine.MockSessionStore
 import io.github.vkrv.pinmover.engine.MockUpdateSchedule
+import io.github.vkrv.pinmover.engine.PlaybackController
+import io.github.vkrv.pinmover.engine.PlaybackFix
+import io.github.vkrv.pinmover.engine.PlaybackStore
+import io.github.vkrv.pinmover.engine.ScanDirection
 
 /**
  * Foreground service that keeps feeding the chosen coordinate while mocking.
  *
  * Started only from an explicit user action in [MainActivity]. Stop removes
- * test providers and fused mock mode so the real location returns.
+ * test providers and fused mock mode so the real location returns. Route
+ * playback stays on this same 1 Hz loop.
  */
 class MockLocationService : Service() {
     private val schedule = MockUpdateSchedule()
@@ -44,16 +50,24 @@ class MockLocationService : Service() {
     private var lastEmitElapsedMs: Long? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var sessionStore: MockSessionStore
+    private var playback: PlaybackController? = null
+    private var routeName: String = ""
+    private var routeId: Long = 0L
+    private var lastFix: PlaybackFix? = null
 
     private val tick = object : Runnable {
         override fun run() {
-            val current = coordinate ?: return
             val activeEngine = engine ?: return
             try {
-                activeEngine.pushOnce(current)
+                val sample = nextSample()
+                activeEngine.pushOnce(sample.coordinate, sample.speedMps, sample.bearingDegrees)
+                coordinate = sample.coordinate
+                sessionStore.markActive(sample.coordinate)
+                MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(sample.coordinate))
                 MockEngineStore.onEvent(
                     MockEngineEvent.FusedMockChanged(fusedMockActive = activeEngine.fusedMockActive),
                 )
+                updateNotification()
             } catch (error: SecurityException) {
                 handleSecurityFailure()
                 return
@@ -86,14 +100,40 @@ class MockLocationService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                val latitude = intent.getDoubleExtra(EXTRA_LATITUDE, Double.NaN)
-                val longitude = intent.getDoubleExtra(EXTRA_LONGITUDE, Double.NaN)
-                val parsed = runCatching { GeoCoordinate(latitude, longitude) }.getOrNull()
+                val parsed = readCoordinate(intent)
                 if (parsed == null) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 startMocking(parsed)
+            }
+            ACTION_START_ROUTE -> startRoute(intent)
+            ACTION_PAUSE -> worker.post { playbackCommand { it.pause() } }
+            ACTION_RESUME -> worker.post { playbackCommand { it.resume() } }
+            ACTION_REWIND -> worker.post {
+                playbackCommand { it.seekBy(-PlaybackController.SEEK_SECONDS) }
+            }
+            ACTION_FAST_FORWARD -> worker.post {
+                playbackCommand { it.seekBy(PlaybackController.SEEK_SECONDS) }
+            }
+            ACTION_SET_RATE -> {
+                val rate = intent.getDoubleExtra(EXTRA_RATE, 1.0)
+                worker.post { playbackCommand { it.setRate(rate) } }
+            }
+            ACTION_SEEK_PROGRESS -> {
+                val progress = intent.getFloatExtra(EXTRA_PROGRESS, 0f)
+                worker.post { playbackCommand { it.seekToProgress(progress) } }
+            }
+            ACTION_HOLD_SCAN -> {
+                val direction = intent.getStringExtra(EXTRA_SCAN_DIRECTION)?.let {
+                    runCatching { ScanDirection.valueOf(it) }.getOrNull()
+                }
+                worker.post { playbackCommand { it.holdScan(direction) } }
+            }
+            ACTION_TOGGLE_PAUSE -> worker.post {
+                playbackCommand { controller ->
+                    if (controller.paused) controller.resume() else controller.pause()
+                }
             }
             else -> stopSelf()
         }
@@ -116,12 +156,67 @@ class MockLocationService : Service() {
     }
 
     private fun startMocking(target: GeoCoordinate) {
+        playback = null
+        lastFix = null
+        PlaybackStore.clear()
         if (MockEngineStore.current() is MockEngineStatus.Running) {
             coordinate = target
             sessionStore.markActive(target)
             startInForeground(target)
             return
         }
+        beginSession(target) { started ->
+            started.start(target)
+        }
+    }
+
+    private fun startRoute(intent: Intent) {
+        val latitudes = intent.getDoubleArrayExtra(EXTRA_ROUTE_LATS)
+        val longitudes = intent.getDoubleArrayExtra(EXTRA_ROUTE_LONS)
+        if (latitudes == null || longitudes == null || latitudes.size != longitudes.size || latitudes.size < 2) {
+            if (MockEngineStore.current() !is MockEngineStatus.Running) {
+                stopSelf()
+            }
+            return
+        }
+        val waypoints = latitudes.indices.map { index ->
+            GeoCoordinate(latitudes[index], longitudes[index])
+        }
+        val speed = intent.getDoubleExtra(EXTRA_SPEED_MPS, 1.4)
+        val loop = intent.getBooleanExtra(EXTRA_LOOP, false)
+        val reverse = intent.getBooleanExtra(EXTRA_REVERSE, false)
+        routeName = intent.getStringExtra(EXTRA_ROUTE_NAME).orEmpty().ifBlank { "Route" }
+        routeId = intent.getLongExtra(EXTRA_ROUTE_ID, 0L)
+        val controller = PlaybackController(waypoints, speed, loop, reverse).also {
+            it.play()
+            playback = it
+        }
+        val first = controller.tick(SystemClock.elapsedRealtime())
+        lastFix = first
+        PlaybackStore.attach(controller, routeName, routeId)
+        if (MockEngineStore.current() is MockEngineStatus.Running) {
+            coordinate = first.coordinate
+            sessionStore.markActive(first.coordinate)
+            startInForeground(first.coordinate)
+            worker.post {
+                try {
+                    engine?.pushOnce(first.coordinate, first.speedMps, first.bearingDegrees)
+                    MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(first.coordinate))
+                } catch (error: SecurityException) {
+                    handleSecurityFailure()
+                }
+            }
+            return
+        }
+        beginSession(first.coordinate) { started ->
+            started.start(first.coordinate, first.speedMps, first.bearingDegrees)
+        }
+    }
+
+    private fun beginSession(
+        target: GeoCoordinate,
+        startEngine: (MockLocationEngine) -> Unit,
+    ) {
         MockEngineStore.onEvent(MockEngineEvent.StartRequested(target))
         try {
             startInForeground(target)
@@ -138,7 +233,7 @@ class MockLocationService : Service() {
         worker.post {
             try {
                 val started = MockLocationEngine(this).also { engine = it }
-                started.start(target)
+                startEngine(started)
                 lastEmitElapsedMs = SystemClock.elapsedRealtime()
                 MockEngineStore.onEvent(
                     MockEngineEvent.StartSucceeded(fusedMockActive = started.fusedMockActive),
@@ -153,6 +248,34 @@ class MockLocationService : Service() {
                 )
                 stopForegroundAndSelf()
             }
+        }
+    }
+
+    private fun nextSample(): MotionSample {
+        val controller = playback
+        if (controller != null) {
+            val fix = controller.tick(SystemClock.elapsedRealtime())
+            lastFix = fix
+            PlaybackStore.publish(routeName, routeId, fix)
+            return MotionSample(fix.coordinate, fix.speedMps, fix.bearingDegrees)
+        }
+        val current = coordinate ?: error("No mock coordinate")
+        return MotionSample(current, 0f, 0f)
+    }
+
+    private fun playbackCommand(block: (PlaybackController) -> Unit) {
+        val controller = playback ?: return
+        block(controller)
+        val fix = controller.snapshot()
+        lastFix = fix
+        PlaybackStore.publish(routeName, routeId, fix)
+        coordinate = fix.coordinate
+        try {
+            engine?.pushOnce(fix.coordinate, fix.speedMps, fix.bearingDegrees)
+            MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(fix.coordinate))
+            updateNotification()
+        } catch (error: SecurityException) {
+            handleSecurityFailure()
         }
     }
 
@@ -197,6 +320,9 @@ class MockLocationService : Service() {
         engine = null
         coordinate = null
         lastEmitElapsedMs = null
+        playback = null
+        lastFix = null
+        PlaybackStore.clear()
         sessionStore.clear()
         releaseWakeLock()
     }
@@ -239,6 +365,12 @@ class MockLocationService : Service() {
         stopSelf()
     }
 
+    private fun updateNotification() {
+        val target = coordinate ?: return
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, buildNotification(target))
+    }
+
     private fun buildNotification(target: GeoCoordinate): Notification {
         val openApp = PendingIntent.getActivity(
             this,
@@ -246,26 +378,54 @@ class MockLocationService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val stop = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, MockLocationService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val stop = servicePendingIntent(1, ACTION_STOP)
+        val text = lastFix?.let { fix ->
+            getString(
+                R.string.notification_text_route,
+                CoordinateFormatter.formatPair(fix.coordinate),
+                (fix.progress * 100).toInt(),
+            )
+        } ?: getString(R.string.notification_text, CoordinateFormatter.formatPair(target))
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_pinmover)
             .setContentTitle(getString(R.string.notification_title))
-            .setContentText(
-                getString(R.string.notification_text, CoordinateFormatter.formatPair(target)),
-            )
+            .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, getString(R.string.stop_mocking), stop)
-            .build()
+        // Stop stays the standard notification action. Route playback adds a
+        // custom view for Rewind, Pause/Resume, and Fast-forward so those
+        // labels stay readable at 200% font and Stop is not repeated.
+        builder.addAction(0, getString(R.string.stop_mocking), stop)
+        if (playback != null) {
+            val paused = lastFix?.paused == true
+            val rewind = servicePendingIntent(2, ACTION_REWIND)
+            val togglePause = servicePendingIntent(3, ACTION_TOGGLE_PAUSE)
+            val fastForward = servicePendingIntent(4, ACTION_FAST_FORWARD)
+            val pauseLabel = getString(if (paused) R.string.playback_resume else R.string.playback_pause)
+            val controls = RemoteViews(packageName, R.layout.notification_route_playback).apply {
+                setTextViewText(R.id.notification_pause, pauseLabel)
+                setOnClickPendingIntent(R.id.notification_rewind, rewind)
+                setOnClickPendingIntent(R.id.notification_pause, togglePause)
+                setOnClickPendingIntent(R.id.notification_fast_forward, fastForward)
+            }
+            builder
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(controls)
+                .setCustomBigContentView(controls)
+        }
+        return builder.build()
     }
+
+    private fun servicePendingIntent(requestCode: Int, action: String): PendingIntent =
+        PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, MockLocationService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java)
@@ -280,11 +440,42 @@ class MockLocationService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    private fun readCoordinate(intent: Intent): GeoCoordinate? {
+        val latitude = intent.getDoubleExtra(EXTRA_LATITUDE, Double.NaN)
+        val longitude = intent.getDoubleExtra(EXTRA_LONGITUDE, Double.NaN)
+        return runCatching { GeoCoordinate(latitude, longitude) }.getOrNull()
+    }
+
+    private data class MotionSample(
+        val coordinate: GeoCoordinate,
+        val speedMps: Float,
+        val bearingDegrees: Float,
+    )
+
     companion object {
         const val ACTION_START = "io.github.vkrv.pinmover.action.START_MOCK"
         const val ACTION_STOP = "io.github.vkrv.pinmover.action.STOP_MOCK"
+        const val ACTION_START_ROUTE = "io.github.vkrv.pinmover.action.START_ROUTE"
+        const val ACTION_PAUSE = "io.github.vkrv.pinmover.action.PAUSE_ROUTE"
+        const val ACTION_RESUME = "io.github.vkrv.pinmover.action.RESUME_ROUTE"
+        const val ACTION_TOGGLE_PAUSE = "io.github.vkrv.pinmover.action.TOGGLE_PAUSE_ROUTE"
+        const val ACTION_REWIND = "io.github.vkrv.pinmover.action.REWIND_ROUTE"
+        const val ACTION_FAST_FORWARD = "io.github.vkrv.pinmover.action.FAST_FORWARD_ROUTE"
+        const val ACTION_SET_RATE = "io.github.vkrv.pinmover.action.SET_ROUTE_RATE"
+        const val ACTION_SEEK_PROGRESS = "io.github.vkrv.pinmover.action.SEEK_ROUTE"
+        const val ACTION_HOLD_SCAN = "io.github.vkrv.pinmover.action.HOLD_SCAN_ROUTE"
         const val EXTRA_LATITUDE = "latitude"
         const val EXTRA_LONGITUDE = "longitude"
+        const val EXTRA_ROUTE_LATS = "route_lats"
+        const val EXTRA_ROUTE_LONS = "route_lons"
+        const val EXTRA_SPEED_MPS = "speed_mps"
+        const val EXTRA_LOOP = "loop"
+        const val EXTRA_REVERSE = "reverse"
+        const val EXTRA_ROUTE_NAME = "route_name"
+        const val EXTRA_ROUTE_ID = "route_id"
+        const val EXTRA_RATE = "rate"
+        const val EXTRA_PROGRESS = "progress"
+        const val EXTRA_SCAN_DIRECTION = "scan_direction"
         private const val CHANNEL_ID = "pinmover_mock_location"
         private const val NOTIFICATION_ID = 1001
         private const val WAKE_LOCK_TAG = "pinmover:mock-session"
@@ -298,9 +489,65 @@ class MockLocationService : Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
+        fun startRoute(
+            context: Context,
+            routeId: Long,
+            name: String,
+            waypoints: List<GeoCoordinate>,
+            speedMps: Double,
+            loop: Boolean,
+            reverse: Boolean,
+        ) {
+            val intent = Intent(context, MockLocationService::class.java)
+                .setAction(ACTION_START_ROUTE)
+                .putExtra(EXTRA_ROUTE_ID, routeId)
+                .putExtra(EXTRA_ROUTE_NAME, name)
+                .putExtra(EXTRA_ROUTE_LATS, waypoints.map { it.latitude }.toDoubleArray())
+                .putExtra(EXTRA_ROUTE_LONS, waypoints.map { it.longitude }.toDoubleArray())
+                .putExtra(EXTRA_SPEED_MPS, speedMps)
+                .putExtra(EXTRA_LOOP, loop)
+                .putExtra(EXTRA_REVERSE, reverse)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
         fun stop(context: Context) {
-            val intent = Intent(context, MockLocationService::class.java).setAction(ACTION_STOP)
-            context.startService(intent)
+            send(context, ACTION_STOP)
+        }
+
+        fun pause(context: Context) = send(context, ACTION_PAUSE)
+
+        fun resume(context: Context) = send(context, ACTION_RESUME)
+
+        fun rewind(context: Context) = send(context, ACTION_REWIND)
+
+        fun fastForward(context: Context) = send(context, ACTION_FAST_FORWARD)
+
+        fun setRate(context: Context, rate: Double) {
+            context.startService(
+                Intent(context, MockLocationService::class.java)
+                    .setAction(ACTION_SET_RATE)
+                    .putExtra(EXTRA_RATE, rate),
+            )
+        }
+
+        fun seekProgress(context: Context, progress: Float) {
+            context.startService(
+                Intent(context, MockLocationService::class.java)
+                    .setAction(ACTION_SEEK_PROGRESS)
+                    .putExtra(EXTRA_PROGRESS, progress),
+            )
+        }
+
+        fun holdScan(context: Context, direction: ScanDirection?) {
+            context.startService(
+                Intent(context, MockLocationService::class.java)
+                    .setAction(ACTION_HOLD_SCAN)
+                    .putExtra(EXTRA_SCAN_DIRECTION, direction?.name),
+            )
+        }
+
+        private fun send(context: Context, action: String) {
+            context.startService(Intent(context, MockLocationService::class.java).setAction(action))
         }
     }
 }

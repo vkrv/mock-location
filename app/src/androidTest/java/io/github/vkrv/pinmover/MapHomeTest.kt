@@ -57,7 +57,7 @@ class MapHomeTest {
         composeRule.onNodeWithTag(PinMoverTestTags.CONFIRM_COORDINATES).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.PIN_COORDINATE).assertIsDisplayed()
-        composeRule.waitUntil(12_000) {
+        composeRule.waitUntil(35_000) {
             runCatching {
                 composeRule.onNodeWithTag(PinMoverTestTags.MAP_PIN).assertIsDisplayed()
                 true

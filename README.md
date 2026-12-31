@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 5 of [docs/PLAN.md](docs/PLAN.md) adds local favorites and history. Places stay on device. Choosing a saved place selects the pin on Map; Start still begins the mock session.
+Step 6 of [docs/PLAN.md](docs/PLAN.md) adds routes, GPX import, and playback. Saved routes stay on device. Playback uses the same official mock providers as a fixed pin, with speed and bearing on each fix.
 
 ## Requirements
 

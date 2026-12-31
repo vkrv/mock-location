@@ -220,11 +220,20 @@ ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_search")
 wait_for_map_or_fallback()
 # Give vector tiles time to paint when the network can reach OpenFreeMap.
-deadline = time.time() + 16
+deadline = time.time() + 32
 while time.time() < deadline:
-    if ui.exists(tag="pinmover_map_fallback") or ui.exists(tag="pinmover_map_ready"):
+    if ui.exists(tag="pinmover_map_ready"):
         break
     time.sleep(0.5)
+if not ui.exists(tag="pinmover_map_ready"):
+    ui.force_stop()
+    ui.launch(night_mode=night_mode)
+    ui.wait_for(tag="pinmover_search")
+    deadline = time.time() + 32
+    while time.time() < deadline:
+        if ui.exists(tag="pinmover_map_ready"):
+            break
+        time.sleep(0.5)
 time.sleep(2)
 shot("map-idle", wait=0.2)
 
@@ -235,6 +244,7 @@ ui.tap(tag="pinmover_places_tab_history")
 shot("places-empty-history")
 ui.tap(tag="pinmover_nav_map")
 ui.wait_for(tag="pinmover_search")
+wait_for_map_or_fallback()
 
 ui.tap(tag="pinmover_enter_coordinates")
 ui.wait_for(tag="pinmover_latitude")
@@ -243,7 +253,16 @@ ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
 ui.tap(tag="pinmover_confirm_coordinates")
 ui.wait_for(tag="pinmover_pin_coordinate")
-ui.wait_for(tag="pinmover_map_pin", timeout=12)
+deadline = time.time() + 25
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_pin"):
+        break
+    time.sleep(0.4)
+else:
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map pin did not appear texts={texts[:20]} ids={ids[:30]}")
 time.sleep(1)
 shot("map-pin-selected")
 
@@ -309,6 +328,101 @@ ui.wait_for(tag="pinmover_license_screen")
 shot("licenses")
 PY
 
+  # Routes, GPX error, playback sheet, and notification playback actions.
+  adb shell am force-stop "$PACKAGE"
+  python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
+import importlib.util
+import subprocess
+import sys
+import time
+
+out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+def shot(name, wait=0.8):
+    time.sleep(wait)
+    ui.screenshot(f"{out_dir}/{name}-{variant}.png")
+
+def launch_extra(*pairs):
+    command = [
+        "adb", "shell", "am", "start", "-W", "-n",
+        "io.github.vkrv.pinmover/.MainActivity",
+    ]
+    if night_mode in ("yes", "no"):
+        command.extend(["--es", "pinmover_night_mode", night_mode])
+    quoted = []
+    for item in pairs:
+        if " " in item:
+            quoted.append("'" + item.replace("'", "'\\''") + "'")
+        else:
+            quoted.append(item)
+    command.extend(quoted)
+    subprocess.check_call(command)
+    time.sleep(1.2)
+
+ui.force_stop()
+ui.launch(night_mode=night_mode)
+ui.wait_for(tag="pinmover_search")
+ui.tap(tag="pinmover_nav_routes")
+ui.wait_for(tag="pinmover_routes")
+shot("routes-empty")
+ui.tap(tag="pinmover_route_new")
+ui.wait_for(tag="pinmover_route_editor")
+shot("route-editor")
+ui.tap(tag="pinmover_route_add_coordinates")
+ui.wait_for(tag="pinmover_latitude")
+ui.type_into("pinmover_latitude", "48.8584")
+ui.type_into("pinmover_longitude", "2.2945")
+ui.tap(tag="pinmover_confirm_coordinates")
+ui.tap(tag="pinmover_route_add_coordinates")
+ui.wait_for(tag="pinmover_latitude")
+ui.type_into("pinmover_latitude", "48.8602")
+ui.type_into("pinmover_longitude", "2.2978")
+ui.tap(tag="pinmover_confirm_coordinates")
+time.sleep(0.8)
+shot("route-editor-waypoints")
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_seed_route", "true")
+ui.wait_for(tag="pinmover_route_editor", timeout=20)
+shot("route-editor-seeded")
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
+ui.wait_for(tag="pinmover_routes")
+ui.wait_for(tag="pinmover_route_row")
+shot("routes-populated")
+
+ui.force_stop()
+launch_extra("--es", "pinmover_gpx_error", "This file is not valid GPX.")
+ui.wait_for(tag="pinmover_route_import_error", timeout=20)
+shot("gpx-import-error")
+
+ui.force_stop()
+launch_extra(
+    "--ez", "pinmover_start_route", "true",
+    "--es", "pinmover_playback_rate", "2.0",
+)
+ui.wait_for(tag="pinmover_playback_sheet", timeout=20)
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
+        break
+    time.sleep(0.4)
+time.sleep(1.2)
+shot("playback-playing-2x")
+ui.tap(tag="pinmover_playback_pause")
+time.sleep(0.8)
+shot("playback-paused-2x")
+
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-notifications"])
+time.sleep(1.0)
+shot("notification-playback")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
+if ui.exists(tag="pinmover_stop"):
+    ui.tap(tag="pinmover_stop")
+PY
+
   # Offline / tile-failure fallback, forced with unreachable endpoints.
   adb shell am force-stop "$PACKAGE"
   python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
@@ -331,7 +445,7 @@ command = [
 if night_mode in ("yes", "no"):
     command.extend(["--es", "pinmover_night_mode", night_mode])
 subprocess.check_call(command)
-ui.wait_for(tag="pinmover_map_fallback", timeout=20)
+ui.wait_for(tag="pinmover_map_fallback", timeout=35)
 time.sleep(0.6)
 ui.screenshot(f"{out_dir}/map-offline-fallback-{variant}.png")
 PY

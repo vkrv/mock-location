@@ -41,6 +41,7 @@ import io.github.vkrv.pinmover.domain.PlaceSearchOutcome
 import io.github.vkrv.pinmover.domain.SetupEvaluation
 import io.github.vkrv.pinmover.domain.SetupIssue
 import io.github.vkrv.pinmover.engine.MockEngineStatus
+import io.github.vkrv.pinmover.engine.PlaybackSessionState
 import io.github.vkrv.pinmover.map.MapHttp
 import io.github.vkrv.pinmover.map.MapPreferences
 import io.github.vkrv.pinmover.search.PhotonPlaceSearchClient
@@ -49,6 +50,7 @@ import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.components.CoordinateEntrySheet
 import io.github.vkrv.pinmover.ui.components.MapSearchBar
 import io.github.vkrv.pinmover.ui.components.ReadinessBanner
+import io.github.vkrv.pinmover.ui.components.RoutePlaybackBar
 import io.github.vkrv.pinmover.ui.components.SelectedPinSheet
 import io.github.vkrv.pinmover.ui.map.PinMap
 import io.github.vkrv.pinmover.ui.search.PlaceSearchScreen
@@ -71,6 +73,14 @@ fun MapHomeScreen(
     favorite: Boolean = false,
     onToggleFavorite: (GeoCoordinate, String?) -> Unit = { _, _ -> },
     onPinChanged: (GeoCoordinate?, String?) -> Unit = { _, _ -> },
+    playback: PlaybackSessionState? = null,
+    routeWaypoints: List<GeoCoordinate> = emptyList(),
+    onPlaybackRewind: () -> Unit = {},
+    onPlaybackPauseResume: () -> Unit = {},
+    onPlaybackFastForward: () -> Unit = {},
+    onPlaybackRate: (Double) -> Unit = {},
+    onPlaybackSeek: (Float) -> Unit = {},
+    onPlaybackHoldScan: (io.github.vkrv.pinmover.engine.ScanDirection?) -> Unit = {},
 ) {
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
@@ -110,6 +120,7 @@ fun MapHomeScreen(
     val pin = pinLat?.let { lat -> pinLon?.let { lon -> GeoCoordinate(lat, lon) } }
     val pendingMove = pendingLat?.let { lat -> pendingLon?.let { lon -> GeoCoordinate(lat, lon) } }
     val running = engineStatus is MockEngineStatus.Running || engineStatus is MockEngineStatus.Starting
+    val playbackPin = playback?.fix?.coordinate
 
     fun persist(coordinate: GeoCoordinate, label: String?) {
         preferences.savePin(coordinate, label)
@@ -157,7 +168,7 @@ fun MapHomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        delay(12_000)
+        delay(30_000)
         if (!tilesReady && !tilesFailed) {
             tilesFailed = true
         }
@@ -165,6 +176,14 @@ fun MapHomeScreen(
 
     LaunchedEffect(searchOpen) {
         onSearchVisible(searchOpen)
+    }
+
+    LaunchedEffect(playback?.routeId) {
+        val start = playback?.fix?.coordinate ?: return@LaunchedEffect
+        cameraLat = start.latitude
+        cameraLon = start.longitude
+        cameraZoom = 14.0
+        recenterNonce += 1
     }
 
     LaunchedEffect(pinReloadNonce) {
@@ -253,7 +272,7 @@ fun MapHomeScreen(
             } else {
                 PinMap(
                     darkTheme = darkTheme,
-                    selectedPin = pin,
+                    selectedPin = playbackPin ?: pin,
                     cameraTarget = GeoCoordinate(cameraLat, cameraLon),
                     cameraZoom = cameraZoom,
                     recenterNonce = recenterNonce,
@@ -268,6 +287,8 @@ fun MapHomeScreen(
                     mapContentDescription = pin?.let {
                         stringResource(R.string.map_content_description, CoordinateFormatter.formatPair(it))
                     } ?: stringResource(R.string.map_content_description_empty),
+                    routeWaypoints = routeWaypoints,
+                    playbackPosition = playbackPin,
                 )
             }
             if (tilesReady && !tilesFailed) {
@@ -345,35 +366,48 @@ fun MapHomeScreen(
                     )
                 }
             }
-            SelectedPinSheet(
-                pin = pin,
-                placeLabel = placeLabel,
-                engineStatus = engineStatus,
-                setupReady = evaluation.ready,
-                pendingMove = pendingMove,
-                favorite = favorite,
-                onToggleFavorite = { pin?.let { onToggleFavorite(it, placeLabel) } },
-                onStart = { pin?.let(onStart) },
-                onStop = onStop,
-                onFinishSetup = onFinishSetup,
-                onEnterCoordinates = { coordinateOpen = true },
-                onConfirmMove = {
-                    pendingMove?.let { coordinate ->
-                        pinLat = coordinate.latitude
-                        pinLon = coordinate.longitude
-                        cameraLat = coordinate.latitude
-                        cameraLon = coordinate.longitude
-                        persist(coordinate, placeLabel)
-                        onStart(coordinate)
-                    }
-                    pendingLat = null
-                    pendingLon = null
-                },
-                onCancelMove = {
-                    pendingLat = null
-                    pendingLon = null
-                },
-            )
+            if (playback != null && running) {
+                RoutePlaybackBar(
+                    session = playback,
+                    onRewind = onPlaybackRewind,
+                    onPauseResume = onPlaybackPauseResume,
+                    onFastForward = onPlaybackFastForward,
+                    onRate = onPlaybackRate,
+                    onSeek = onPlaybackSeek,
+                    onHoldScan = onPlaybackHoldScan,
+                    onStop = onStop,
+                )
+            } else {
+                SelectedPinSheet(
+                    pin = pin,
+                    placeLabel = placeLabel,
+                    engineStatus = engineStatus,
+                    setupReady = evaluation.ready,
+                    pendingMove = pendingMove,
+                    favorite = favorite,
+                    onToggleFavorite = { pin?.let { onToggleFavorite(it, placeLabel) } },
+                    onStart = { pin?.let(onStart) },
+                    onStop = onStop,
+                    onFinishSetup = onFinishSetup,
+                    onEnterCoordinates = { coordinateOpen = true },
+                    onConfirmMove = {
+                        pendingMove?.let { coordinate ->
+                            pinLat = coordinate.latitude
+                            pinLon = coordinate.longitude
+                            cameraLat = coordinate.latitude
+                            cameraLon = coordinate.longitude
+                            persist(coordinate, placeLabel)
+                            onStart(coordinate)
+                        }
+                        pendingLat = null
+                        pendingLon = null
+                    },
+                    onCancelMove = {
+                        pendingLat = null
+                        pendingLon = null
+                    },
+                )
+            }
         }
     }
 

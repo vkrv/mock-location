@@ -3,10 +3,15 @@ package io.github.vkrv.pinmover.ui.map
 import android.graphics.Color as AndroidColor
 import android.view.Gravity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,18 +20,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -62,6 +73,9 @@ fun PinMap(
     onTilesReady: () -> Unit,
     modifier: Modifier = Modifier,
     mapContentDescription: String,
+    routeWaypoints: List<GeoCoordinate> = emptyList(),
+    playbackPosition: GeoCoordinate? = null,
+    onWaypointMoved: ((Int, GeoCoordinate) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -70,7 +84,9 @@ fun PinMap(
     val currentLongClick by rememberUpdatedState(onMapLongClick)
     val currentTilesFailed by rememberUpdatedState(onTilesFailed)
     val currentTilesReady by rememberUpdatedState(onTilesReady)
-    val currentPin by rememberUpdatedState(selectedPin)
+    val currentPin by rememberUpdatedState(playbackPosition ?: selectedPin)
+    val currentWaypoints by rememberUpdatedState(routeWaypoints)
+    val currentWaypointMoved by rememberUpdatedState(onWaypointMoved)
     val mapView = remember {
         MapHttp.install(context)
         val options = MapLibreMapOptions.createFromAttributes(context)
@@ -88,6 +104,8 @@ fun PinMap(
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
     var pinScreen by remember { mutableStateOf<Offset?>(null) }
+    var waypointScreens by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    val currentWaypointScreens = rememberUpdatedState(waypointScreens)
 
     fun updatePinScreen() {
         val map = mapRef
@@ -97,6 +115,14 @@ fun PinMap(
         } else {
             val point = map.projection.toScreenLocation(LatLng(pin.latitude, pin.longitude))
             Offset(point.x, point.y)
+        }
+        waypointScreens = if (map == null || !styleReady) {
+            emptyList()
+        } else {
+            currentWaypoints.map { waypoint ->
+                val point = map.projection.toScreenLocation(LatLng(waypoint.latitude, waypoint.longitude))
+                Offset(point.x, point.y)
+            }
         }
     }
 
@@ -171,8 +197,72 @@ fun PinMap(
                 .semantics { contentDescription = mapContentDescription },
         )
 
+        if (waypointScreens.size >= 2) {
+            Canvas(modifier = Modifier.fillMaxSize().testTag(PinMoverTestTags.ROUTE_POLYLINE)) {
+                val path = Path().apply {
+                    waypointScreens.forEachIndexed { index, offset ->
+                        if (index == 0) moveTo(offset.x, offset.y) else lineTo(offset.x, offset.y)
+                    }
+                }
+                drawPath(
+                    path = path,
+                    color = Color(0xFFC46B3A),
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+        }
+        waypointScreens.forEachIndexed { index, screen ->
+            val marker = 28.dp
+            val markerPx = with(density) { marker.toPx() }
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (screen.x - markerPx / 2f).roundToInt(),
+                            (screen.y - markerPx / 2f).roundToInt(),
+                        )
+                    }
+                    .size(marker)
+                    .background(Color(0xFF0F6E6B), CircleShape)
+                    .then(
+                        if (currentWaypointMoved != null) {
+                            Modifier.pointerInput(index, mapRef) {
+                                detectDragGestures { change, _ ->
+                                    change.consume()
+                                    val map = mapRef ?: return@detectDragGestures
+                                    val latest = currentWaypointScreens.value.getOrNull(index) ?: screen
+                                    val parent = Offset(
+                                        latest.x - markerPx / 2f + change.position.x,
+                                        latest.y - markerPx / 2f + change.position.y,
+                                    )
+                                    val latLng = map.projection.fromScreenLocation(
+                                        android.graphics.PointF(parent.x, parent.y),
+                                    )
+                                    currentWaypointMoved?.invoke(
+                                        index,
+                                        GeoCoordinate(latLng.latitude, latLng.longitude),
+                                    )
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .testTag(PinMoverTestTags.ROUTE_WAYPOINT),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${index + 1}",
+                    color = Color(0xFFF4F1EA),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+
         val screen = pinScreen
-        if (screen != null) {
+        if (screen != null && (routeWaypoints.isEmpty() || playbackPosition != null)) {
             val pinWidthPx = with(density) { PinWidth.toPx() }
             val pinHeightPx = with(density) { PinHeight.toPx() }
             Canvas(
@@ -225,6 +315,10 @@ fun PinMap(
         mapView.setBackgroundColor(mapLoadColor(darkTheme))
     }
 
+    LaunchedEffect(mapRef, styleReady, selectedPin, routeWaypoints, playbackPosition) {
+        updatePinScreen()
+    }
+
     LaunchedEffect(mapRef, styleReady, selectedPin) {
         val map = mapRef ?: return@LaunchedEffect
         if (!styleReady) return@LaunchedEffect
@@ -234,6 +328,16 @@ fun PinMap(
             0
         }
         map.setPadding(0, 0, 0, bottomPadding)
+        updatePinScreen()
+    }
+
+    LaunchedEffect(mapRef, styleReady, routeWaypoints.size) {
+        val map = mapRef ?: return@LaunchedEffect
+        if (!styleReady || routeWaypoints.size < 2) return@LaunchedEffect
+        val bounds = org.maplibre.android.geometry.LatLngBounds.Builder().apply {
+            routeWaypoints.forEach { include(LatLng(it.latitude, it.longitude)) }
+        }.build()
+        map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 80), 300)
         updatePinScreen()
     }
 

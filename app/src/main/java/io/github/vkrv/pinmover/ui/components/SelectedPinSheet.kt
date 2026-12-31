@@ -54,6 +54,10 @@ fun SelectedPinSheet(
     val fontScale = LocalDensity.current.fontScale
     val running = engineStatus is MockEngineStatus.Running || engineStatus is MockEngineStatus.Starting
     val stopping = engineStatus is MockEngineStatus.Stopping
+    val headlineCoordinate = when (engineStatus) {
+        is MockEngineStatus.Running -> engineStatus.coordinate
+        else -> pin
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -75,10 +79,7 @@ fun SelectedPinSheet(
         ) {
             if (engineStatus is MockEngineStatus.Running) {
                 SessionStatusChip(
-                    text = stringResource(
-                        R.string.status_chip_running_at,
-                        CoordinateFormatter.formatPair(engineStatus.coordinate),
-                    ),
+                    text = stringResource(R.string.status_chip_running),
                     contentDescription = stringResource(R.string.status_chip_running),
                 )
             }
@@ -106,16 +107,11 @@ fun SelectedPinSheet(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-                if (pin != null) {
+                if (headlineCoordinate != null) {
                     Text(
-                        text = CoordinateFormatter.formatPair(pin),
+                        text = CoordinateFormatter.formatPair(headlineCoordinate),
                         style = MaterialTheme.typography.titleLargeEmphasized,
                         modifier = Modifier.testTag(PinMoverTestTags.PIN_COORDINATE),
-                    )
-                    Text(
-                        text = stringResource(R.string.map_accuracy_line),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
                     Text(
@@ -221,16 +217,12 @@ fun SelectedPinSheet(
 @Composable
 private fun statusLine(status: MockEngineStatus): String = when (status) {
     MockEngineStatus.Idle -> stringResource(R.string.status_idle)
-    is MockEngineStatus.Starting -> stringResource(
-        R.string.status_starting,
-        CoordinateFormatter.formatPair(status.coordinate),
-    )
+    is MockEngineStatus.Starting -> stringResource(R.string.status_starting_short)
     is MockEngineStatus.Running -> {
-        val pair = CoordinateFormatter.formatPair(status.coordinate)
         if (status.fusedMockActive) {
-            stringResource(R.string.status_running_fused, pair)
+            stringResource(R.string.status_running_fused_short)
         } else {
-            stringResource(R.string.status_running_providers, pair)
+            stringResource(R.string.status_running_providers_short)
         }
     }
     MockEngineStatus.Stopping -> stringResource(R.string.status_stopping)

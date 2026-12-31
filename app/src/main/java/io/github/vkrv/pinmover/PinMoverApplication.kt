@@ -4,6 +4,8 @@ import android.app.Application
 import android.util.Log
 import io.github.vkrv.pinmover.data.PlacesDatabase
 import io.github.vkrv.pinmover.data.PlacesRepository
+import io.github.vkrv.pinmover.data.RoutesDatabase
+import io.github.vkrv.pinmover.data.RoutesRepository
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.MockLocationEngine
@@ -19,8 +21,14 @@ class PinMoverApplication : Application() {
     lateinit var placesRepository: PlacesRepository
         private set
 
+    lateinit var routesRepository: RoutesRepository
+        private set
+
     @Volatile
     private var boundPlacesDatabase: PlacesDatabase? = null
+
+    @Volatile
+    private var boundRoutesDatabase: RoutesDatabase? = null
 
     fun bindPlacesDatabase() {
         val database = PlacesDatabase.get(this)
@@ -30,10 +38,19 @@ class PinMoverApplication : Application() {
         }
     }
 
+    fun bindRoutesDatabase() {
+        val database = RoutesDatabase.get(this)
+        if (!::routesRepository.isInitialized || boundRoutesDatabase !== database) {
+            routesRepository = RoutesRepository(database.routesDao())
+            boundRoutesDatabase = database
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         MapHttp.install(this)
         bindPlacesDatabase()
+        bindRoutesDatabase()
         val session = MockSessionStore(this)
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting
@@ -62,6 +79,15 @@ class PinMoverApplication : Application() {
                 return app.placesRepository
             }
             return PlacesRepository(PlacesDatabase.get(app).placesDao())
+        }
+
+        fun routes(context: android.content.Context): RoutesRepository {
+            val app = context.applicationContext
+            if (app is PinMoverApplication) {
+                app.bindRoutesDatabase()
+                return app.routesRepository
+            }
+            return RoutesRepository(RoutesDatabase.get(app).routesDao())
         }
     }
 }

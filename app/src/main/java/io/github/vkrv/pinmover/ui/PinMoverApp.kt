@@ -3,6 +3,7 @@ package io.github.vkrv.pinmover.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
@@ -30,14 +30,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vkrv.pinmover.PinMoverApplication
 import io.github.vkrv.pinmover.R
+import io.github.vkrv.pinmover.debug.DebugLaunch
 import io.github.vkrv.pinmover.domain.GeoCoordinate
+import io.github.vkrv.pinmover.domain.GpxParseException
+import io.github.vkrv.pinmover.domain.GpxParser
 import io.github.vkrv.pinmover.domain.HistoryPolicy
 import io.github.vkrv.pinmover.domain.SavedPlace
+import io.github.vkrv.pinmover.domain.SavedRoute
 import io.github.vkrv.pinmover.domain.SetupEvaluator
 import io.github.vkrv.pinmover.domain.SetupIssue
 import io.github.vkrv.pinmover.domain.SetupStep
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
+import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.map.MapPreferences
 import io.github.vkrv.pinmover.service.MockLocationService
 import io.github.vkrv.pinmover.setup.AndroidSetupChecker
@@ -45,10 +50,13 @@ import io.github.vkrv.pinmover.setup.SetupIntents
 import io.github.vkrv.pinmover.setup.SetupPreferences
 import io.github.vkrv.pinmover.ui.home.MapHomeScreen
 import io.github.vkrv.pinmover.ui.places.PlacesScreen
-import io.github.vkrv.pinmover.ui.settings.EmptyDestinationScreen
+import io.github.vkrv.pinmover.ui.routes.RouteEditorScreen
+import io.github.vkrv.pinmover.ui.routes.RoutesScreen
+import io.github.vkrv.pinmover.ui.routes.SavedRouteDraft
 import io.github.vkrv.pinmover.ui.settings.LicenseScreen
 import io.github.vkrv.pinmover.ui.settings.SettingsScreen
 import io.github.vkrv.pinmover.ui.setup.GuidedSetupScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class AppGate {
@@ -63,6 +71,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     val preferences = remember { SetupPreferences(context) }
     val mapPreferences = remember { MapPreferences(context) }
     val placesRepository = remember { PinMoverApplication.repository(context) }
+    val routesRepository = remember { PinMoverApplication.routes(context) }
     val checker = remember { AndroidSetupChecker(context, preferences) }
     val scope = rememberCoroutineScope()
 
@@ -81,10 +90,18 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     var currentPinLon by rememberSaveable { mutableStateOf<Double?>(null) }
     var currentPinLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var currentPinFavorite by remember { mutableStateOf(false) }
+    var routeEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var editingRouteId by rememberSaveable { mutableStateOf(0L) }
+    var importError by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingRouteStart by remember { mutableStateOf<SavedRoute?>(null) }
+    var activeRouteWaypoints by remember { mutableStateOf<List<GeoCoordinate>>(emptyList()) }
 
     val engineStatus by MockEngineStore.status.collectAsStateWithLifecycle()
+    val playback by PlaybackStore.state.collectAsStateWithLifecycle()
     val favorites by placesRepository.observeFavorites().collectAsStateWithLifecycle(emptyList())
     val history by placesRepository.observeHistory().collectAsStateWithLifecycle(emptyList())
+    val routes by routesRepository.observeRoutes().collectAsStateWithLifecycle(emptyList())
+    val editingRoute = routes.firstOrNull { it.id == editingRouteId }
 
     fun refreshSetup() {
         facts = checker.snapshot(activity)
@@ -140,6 +157,27 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         MockLocationService.start(context, coordinate)
     }
 
+    fun startRouteSession(route: SavedRoute) {
+        refreshSetup()
+        if (!evaluation.ready) {
+            gate = AppGate.Setup.name
+            setupStep = evaluation.firstIncompleteStep.name
+            return
+        }
+        activeRouteWaypoints = route.playbackWaypoints()
+        destination = HomeDestination.Map.name
+        routeEditorOpen = false
+        MockLocationService.startRoute(
+            context = context,
+            routeId = route.id,
+            name = route.name,
+            waypoints = route.waypoints,
+            speedMps = route.speedMps,
+            loop = route.loop,
+            reverse = route.reverse,
+        )
+    }
+
     fun selectPlace(place: SavedPlace) {
         mapPreferences.savePin(place.coordinate, place.name)
         currentPinLat = place.coordinate.latitude
@@ -173,35 +211,138 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         }
         pendingStartLat = null
         pendingStartLon = null
-        if (pending != null && evaluation.ready) {
+        val pendingRoute = pendingRouteStart
+        pendingRouteStart = null
+        if (pendingRoute != null && evaluation.ready) {
+            startRouteSession(pendingRoute)
+        } else if (pending != null && evaluation.ready) {
             startEngine(pending)
         }
     }
 
-    fun requestPermissionsThenStart(coordinate: GeoCoordinate) {
-        val needed = buildList {
-            if (ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
+    val gpxLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val parsed = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    GpxParser.parse(stream)
+                } ?: throw GpxParseException("This file could not be opened.")
+                val saved = routesRepository.save(
+                    name = parsed.name ?: "Imported route",
+                    waypoints = parsed.waypoints,
+                    speedMps = 1.4,
+                    loop = false,
+                    reverse = false,
+                )
+                importError = null
+                editingRouteId = saved.id
+                routeEditorOpen = true
+                destination = HomeDestination.Routes.name
+            } catch (error: Exception) {
+                importError = error.message ?: "This file is not valid GPX."
+                destination = HomeDestination.Routes.name
+                routeEditorOpen = false
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        if (DebugLaunch.gpxError != null) {
+            importError = DebugLaunch.gpxError
+            destination = HomeDestination.Routes.name
+        }
+        if (DebugLaunch.openRoutes || DebugLaunch.seedRoute || DebugLaunch.startRoute) {
+            destination = HomeDestination.Routes.name
+        }
+        if (DebugLaunch.seedRoute || DebugLaunch.startRoute) {
+            val existing = routesRepository.routes().firstOrNull { it.name == DEMO_ROUTE_NAME }
+            val route = existing ?: routesRepository.save(
+                name = DEMO_ROUTE_NAME,
+                waypoints = DEMO_ROUTE_WAYPOINTS,
+                speedMps = 13.0,
+                loop = false,
+                reverse = false,
+            )
+            if (DebugLaunch.seedRoute && !DebugLaunch.startRoute) {
+                editingRouteId = route.id
+                routeEditorOpen = true
+            }
+            if (DebugLaunch.startRoute) {
+                startRouteSession(route)
+                delay(900)
+                DebugLaunch.playbackRate?.let { MockLocationService.setRate(context, it) }
+                if (DebugLaunch.playbackPaused) {
+                    MockLocationService.pause(context)
+                }
+            }
+        }
+    }
+
+    fun neededPermissions(): List<String> = buildList {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    fun requestPermissionsThenStart(coordinate: GeoCoordinate) {
+        val needed = neededPermissions()
         if (needed.isEmpty()) {
             startEngine(coordinate)
         } else {
             pendingStartLat = coordinate.latitude
             pendingStartLon = coordinate.longitude
+            pendingRouteStart = null
             permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    fun requestPermissionsThenStartRoute(route: SavedRoute) {
+        val needed = neededPermissions()
+        if (needed.isEmpty()) {
+            startRouteSession(route)
+        } else {
+            pendingRouteStart = route
+            pendingStartLat = null
+            pendingStartLon = null
+            permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    fun persistDraft(draft: SavedRouteDraft, thenStart: Boolean) {
+        scope.launch {
+            val saved = routesRepository.save(
+                name = draft.name,
+                waypoints = draft.waypoints,
+                speedMps = draft.speedMps,
+                loop = draft.loop,
+                reverse = draft.reverse,
+                id = draft.id,
+            )
+            routeEditorOpen = false
+            editingRouteId = 0L
+            if (thenStart) {
+                if (!evaluation.ready) {
+                    gate = AppGate.Setup.name
+                    setupStep = evaluation.firstIncompleteStep.name
+                    preferences.markWelcomeSeen()
+                } else {
+                    requestPermissionsThenStartRoute(saved)
+                }
+            }
         }
     }
 
@@ -246,6 +387,10 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
     ) {
+        BackHandler(enabled = routeEditorOpen) {
+            routeEditorOpen = false
+            editingRouteId = 0L
+        }
         if (gate == AppGate.Setup.name) {
             GuidedSetupScreen(
                 step = SetupStep.valueOf(setupStep),
@@ -271,10 +416,26 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                     licensesOpen = false
                     searchVisible = false
                 },
-                hideNavigation = licensesOpen || searchVisible,
+                hideNavigation = licensesOpen || searchVisible || routeEditorOpen,
             ) {
                 when {
                     licensesOpen -> LicenseScreen(onBack = { licensesOpen = false })
+                    routeEditorOpen -> RouteEditorScreen(
+                        darkTheme = darkTheme,
+                        initial = editingRoute,
+                        seedWaypoints = if (editingRoute == null && DebugLaunch.seedRoute) {
+                            DEMO_ROUTE_WAYPOINTS
+                        } else {
+                            emptyList()
+                        },
+                        onBack = {
+                            routeEditorOpen = false
+                            editingRouteId = 0L
+                        },
+                        onSave = { persistDraft(it, thenStart = false) },
+                        onStart = { persistDraft(it, thenStart = true) },
+                        onImportGpx = { gpxLauncher.launch(arrayOf("*/*")) },
+                    )
                     current == HomeDestination.Map -> MapHomeScreen(
                         darkTheme = darkTheme,
                         engineStatus = engineStatus,
@@ -290,6 +451,20 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                         onFinishSetup = { openSetup(evaluation.firstIncompleteStep) },
                         onFixIssue = ::handleFix,
                         onSearchVisible = { searchVisible = it },
+                        playback = playback,
+                        routeWaypoints = if (playback != null) activeRouteWaypoints else emptyList(),
+                        onPlaybackRewind = { MockLocationService.rewind(context) },
+                        onPlaybackPauseResume = {
+                            if (playback?.fix?.paused == true) {
+                                MockLocationService.resume(context)
+                            } else {
+                                MockLocationService.pause(context)
+                            }
+                        },
+                        onPlaybackFastForward = { MockLocationService.fastForward(context) },
+                        onPlaybackRate = { MockLocationService.setRate(context, it) },
+                        onPlaybackSeek = { MockLocationService.seekProgress(context, it) },
+                        onPlaybackHoldScan = { MockLocationService.holdScan(context, it) },
                         pinReloadNonce = pinReloadNonce,
                         favorite = currentPinFavorite,
                         onToggleFavorite = { coordinate, label ->
@@ -332,9 +507,28 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                         onUndoDelete = { place -> placesRepository.restore(place) },
                         onGoToMap = { destination = HomeDestination.Map.name },
                     )
-                    current == HomeDestination.Routes -> EmptyDestinationScreen(
-                        title = stringResource(R.string.nav_routes),
-                        body = stringResource(R.string.routes_empty),
+                    current == HomeDestination.Routes -> RoutesScreen(
+                        routes = routes,
+                        importError = importError,
+                        onNewRoute = {
+                            editingRouteId = 0L
+                            routeEditorOpen = true
+                        },
+                        onImportGpx = { gpxLauncher.launch(arrayOf("*/*")) },
+                        onOpenRoute = { route ->
+                            editingRouteId = route.id
+                            routeEditorOpen = true
+                        },
+                        onStartRoute = { route ->
+                            if (!evaluation.ready) {
+                                openSetup(evaluation.firstIncompleteStep)
+                            } else {
+                                requestPermissionsThenStartRoute(route)
+                            }
+                        },
+                        onDelete = { route -> routesRepository.delete(route) },
+                        onUndoDelete = { route -> routesRepository.restore(route) },
+                        onDismissImportError = { importError = null },
                     )
                     else -> SettingsScreen(
                         onOpenSetup = { openSetup(evaluation.firstIncompleteStep) },
@@ -367,3 +561,12 @@ private fun initialStep(
     if (!preferences.welcomeSeen) return SetupStep.Welcome
     return evaluation.firstIncompleteStep
 }
+
+private const val DEMO_ROUTE_NAME = "Seine loop"
+
+private val DEMO_ROUTE_WAYPOINTS = listOf(
+    GeoCoordinate(48.8584, 2.2945),
+    GeoCoordinate(48.8602, 2.2978),
+    GeoCoordinate(48.8616, 2.2939),
+    GeoCoordinate(48.8584, 2.2945),
+)

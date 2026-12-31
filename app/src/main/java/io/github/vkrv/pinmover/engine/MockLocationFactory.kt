@@ -24,7 +24,14 @@ class MockLocationFactory(
     private var lastTimeMillis: Long? = null
     private var lastElapsedRealtimeNanos: Long? = null
 
-    fun sample(coordinate: GeoCoordinate): MockLocationSample {
+    fun sample(coordinate: GeoCoordinate): MockLocationSample =
+        sample(coordinate, spec.SPEED_MPS, spec.BEARING_DEGREES)
+
+    fun sample(
+        coordinate: GeoCoordinate,
+        speedMps: Float,
+        bearingDegrees: Float,
+    ): MockLocationSample {
         val timeMillis = strictlyIncreasing(wallClock.nowMillis(), lastTimeMillis)
         val elapsedRealtimeNanos = strictlyIncreasing(
             elapsedRealtimeClock.elapsedRealtimeNanos(),
@@ -37,8 +44,8 @@ class MockLocationFactory(
             longitude = coordinate.longitude,
             accuracyMeters = spec.ACCURACY_METERS,
             altitudeMeters = spec.ALTITUDE_METERS,
-            bearingDegrees = spec.BEARING_DEGREES,
-            speedMps = spec.SPEED_MPS,
+            bearingDegrees = bearingDegrees,
+            speedMps = speedMps,
             timeMillis = timeMillis,
             elapsedRealtimeNanos = elapsedRealtimeNanos,
             verticalAccuracyMeters = spec.VERTICAL_ACCURACY_METERS,

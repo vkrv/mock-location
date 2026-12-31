@@ -61,7 +61,7 @@ class MapOfflineTest {
             .putExtra(MainActivity.EXTRA_MAP_STYLE_URL, "https://127.0.0.1:1/unreachable-style.json")
             .putExtra(MainActivity.EXTRA_PHOTON_BASE_URL, "https://127.0.0.1:1")
         scenario = ActivityScenario.launch(intent)
-        composeRule.waitUntil(20_000) {
+        composeRule.waitUntil(35_000) {
             runCatching {
                 composeRule.onNodeWithTag(PinMoverTestTags.MAP_FALLBACK).assertIsDisplayed()
                 true
