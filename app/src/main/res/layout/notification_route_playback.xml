@@ -14,12 +14,16 @@
         android:orientation="horizontal">
 
         <Button
-            android:id="@+id/notification_stop"
+            android:id="@+id/notification_rewind"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
+            android:autoSizeMaxTextSize="14sp"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeTextType="uniform"
+            android:maxLines="1"
             android:minHeight="48dp"
-            android:text="@string/stop_mocking"
+            android:text="@string/playback_rewind"
             android:textAllCaps="false" />
 
         <Button
@@ -27,32 +31,24 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
+            android:autoSizeMaxTextSize="14sp"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeTextType="uniform"
+            android:maxLines="1"
             android:minHeight="48dp"
             android:text="@string/playback_pause"
             android:textAllCaps="false" />
     </LinearLayout>
 
-    <LinearLayout
+    <Button
+        android:id="@+id/notification_fast_forward"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/notification_rewind"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:minHeight="48dp"
-            android:text="@string/playback_rewind"
-            android:textAllCaps="false" />
-
-        <Button
-            android:id="@+id/notification_fast_forward"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:minHeight="48dp"
-            android:text="@string/playback_fast_forward"
-            android:textAllCaps="false" />
-    </LinearLayout>
+        android:layout_height="48dp"
+        android:autoSizeMaxTextSize="14sp"
+        android:autoSizeMinTextSize="10sp"
+        android:autoSizeTextType="uniform"
+        android:maxLines="1"
+        android:minHeight="48dp"
+        android:text="@string/playback_fast_forward"
+        android:textAllCaps="false" />
 </LinearLayout>

@@ -225,6 +225,15 @@ while time.time() < deadline:
     if ui.exists(tag="pinmover_map_ready"):
         break
     time.sleep(0.5)
+if not ui.exists(tag="pinmover_map_ready"):
+    ui.force_stop()
+    ui.launch(night_mode=night_mode)
+    ui.wait_for(tag="pinmover_search")
+    deadline = time.time() + 32
+    while time.time() < deadline:
+        if ui.exists(tag="pinmover_map_ready"):
+            break
+        time.sleep(0.5)
 time.sleep(2)
 shot("map-idle", wait=0.2)
 
