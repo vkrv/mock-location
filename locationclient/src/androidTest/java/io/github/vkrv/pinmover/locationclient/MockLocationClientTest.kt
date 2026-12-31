@@ -278,8 +278,9 @@ class MockLocationClientTest {
     }
 
     private fun dumpHierarchy(): String {
-        shell("uiautomator dump /data/local/tmp/pinmover-ui.xml")
-        return shell("cat /data/local/tmp/pinmover-ui.xml")
+        val dump = java.io.File(context.cacheDir, "pinmover-ui.xml")
+        device.dumpWindowHierarchy(dump)
+        return dump.readText()
     }
 
     private fun findNode(xml: String, tag: String?, label: String): UiNode? {
