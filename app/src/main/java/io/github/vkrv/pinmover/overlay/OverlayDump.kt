@@ -2,10 +2,16 @@ package io.github.vkrv.pinmover.overlay
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeProvider
+import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsOwner
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * Writes overlay semantics for design-QA. `uiautomator dump` only walks the
@@ -14,23 +20,38 @@ import java.io.File
  */
 object OverlayDump {
     private const val FILE_NAME = "overlay-ui.xml"
+    private const val COMPOSE_VIEW_CLASS = "androidx.compose.ui.platform.AndroidComposeView"
     private val views = mutableListOf<View>()
+    private val main = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            val view = synchronized(this@OverlayDump) { views.firstOrNull() } ?: return
+            write(view.context)
+            if (synchronized(this@OverlayDump) { views.isNotEmpty() }) {
+                main.postDelayed(this, 400)
+            }
+        }
+    }
 
     @Synchronized
     fun attach(view: View) {
         if (view !in views) views.add(view)
         scheduleWrite(view)
+        main.removeCallbacks(ticker)
+        main.post(ticker)
     }
 
     @Synchronized
     fun detach(view: View) {
         views.remove(view)
         write(view.context)
+        if (views.isEmpty()) main.removeCallbacks(ticker)
     }
 
     @Synchronized
     fun clear(context: Context) {
         views.clear()
+        main.removeCallbacks(ticker)
         write(context)
     }
 
@@ -39,7 +60,6 @@ object OverlayDump {
         view.post(writer)
         view.postDelayed(writer, 250)
         view.postDelayed(writer, 800)
-        view.postDelayed(writer, 1_600)
         view.viewTreeObserver.addOnGlobalLayoutListener { write(view.context) }
     }
 
@@ -84,13 +104,15 @@ object OverlayDump {
     }
 
     private fun collect(view: View, out: MutableList<DumpNode>) {
-        val provider = view.accessibilityNodeProvider
-        if (provider != null) {
-            val root = provider.createAccessibilityNodeInfo(AccessibilityNodeProvider.HOST_VIEW_ID)
-            if (root != null) {
-                walk(root, out)
-                return
-            }
+        val composeView = findComposeView(view)
+        val owner = composeView?.let(::semanticsOwner)
+        if (composeView != null && owner != null) {
+            runCatching { composeView.javaClass.getMethod("updateSemanticsForTest").invoke(composeView) }
+                .getOrNull()
+            val origin = IntArray(2)
+            composeView.getLocationOnScreen(origin)
+            walk(owner.unmergedRootSemanticsNode, origin[0], origin[1], out)
+            return
         }
         out += DumpNode(
             resourceId = "",
@@ -100,24 +122,40 @@ object OverlayDump {
         )
     }
 
-    @Suppress("DEPRECATION")
-    private fun walk(info: AccessibilityNodeInfo, out: MutableList<DumpNode>) {
-        val bounds = Rect()
-        info.getBoundsInScreen(bounds)
-        val testTag = info.extras?.getCharSequence("androidx.compose.ui.semantics.testTag")
-            ?.toString()
-            .orEmpty()
+    private fun walk(node: SemanticsNode, originX: Int, originY: Int, out: MutableList<DumpNode>) {
+        val bounds = node.boundsInWindow
         out += DumpNode(
-            resourceId = info.viewIdResourceName?.takeIf { it.isNotBlank() } ?: testTag,
-            contentDesc = info.contentDescription?.toString().orEmpty(),
-            text = info.text?.toString().orEmpty(),
-            bounds = bounds,
+            resourceId = node.config.getOrNull(SemanticsProperties.TestTag).orEmpty(),
+            contentDesc = node.config.getOrNull(SemanticsProperties.ContentDescription)
+                ?.joinToString()
+                .orEmpty(),
+            text = node.config.getOrNull(SemanticsProperties.Text)
+                ?.joinToString { it.text }
+                .orEmpty(),
+            bounds = Rect(
+                originX + bounds.left.roundToInt(),
+                originY + bounds.top.roundToInt(),
+                originX + bounds.right.roundToInt(),
+                originY + bounds.bottom.roundToInt(),
+            ),
         )
-        for (index in 0 until info.childCount) {
-            val child = info.getChild(index) ?: continue
-            walk(child, out)
-        }
+        node.children.forEach { child -> walk(child, originX, originY, out) }
     }
+
+    private fun findComposeView(view: View): View? {
+        if (view.javaClass.name == COMPOSE_VIEW_CLASS) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findComposeView(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun semanticsOwner(view: View): SemanticsOwner? =
+        runCatching {
+            view.javaClass.getMethod("getSemanticsOwner").invoke(view) as? SemanticsOwner
+        }.getOrNull()
 
     private fun boundsOnScreen(view: View): Rect {
         val location = IntArray(2)
