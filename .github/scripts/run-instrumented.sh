@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run PinMover UI tests, then the separate location-client tests, then capture
-# a screenshot of the engine running.
+# design-QA screenshots of setup and the running engine.
 set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
@@ -33,18 +33,28 @@ select_mock_app() {
 
 echo "Preparing emulator for mock-location tests on API ${API_LEVEL}"
 adb wait-for-device
+adb shell settings put global development_settings_enabled 1 || true
+adb shell settings put system font_scale 1.0 || true
+adb shell cmd uimode night no || true
 enable_location
 
 ./gradlew --no-daemon :app:installDebug :app:installDebugAndroidTest
 grant_runtime_permissions
+select_mock_app
 ./gradlew --no-daemon :app:connectedDebugAndroidTest
 
-# connectedAndroidTest uninstalls the apps under test. Reinstall both packages
-# before the separate client proves that another UID can read the mock.
+# connectedAndroidTest uninstalls the apps under test. Reinstall PinMover, then
+# run the separate-UID setup revoke checks and the location client proof.
+./gradlew --no-daemon :app:installDebug :setupcheck:installDebug :setupcheck:installDebugAndroidTest
+enable_location
+grant_runtime_permissions
+select_mock_app
+./gradlew --no-daemon :setupcheck:connectedDebugAndroidTest
+
 ./gradlew --no-daemon :app:installDebug :locationclient:installDebug :locationclient:installDebugAndroidTest
 enable_location
 grant_runtime_permissions
 select_mock_app
 ./gradlew --no-daemon :locationclient:connectedDebugAndroidTest
 
-bash .github/scripts/capture-engine-screen.sh "$API_LEVEL"
+bash .github/scripts/capture-design-qa.sh "$API_LEVEL"

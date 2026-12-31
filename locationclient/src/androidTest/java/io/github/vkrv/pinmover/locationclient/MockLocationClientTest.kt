@@ -224,10 +224,28 @@ class MockLocationClientTest {
         )
     }
 
+    private fun completeSetupIfNeeded() {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val xml = dumpHierarchy()
+            if (xml.contains("pinmover_start") || xml.contains("Mocking")) return
+            when {
+                xml.contains("pinmover_setup_go_to_map") -> tapResource("pinmover_setup_go_to_map")
+                xml.contains("pinmover_setup_continue") -> tapResource("pinmover_setup_continue")
+                xml.contains("pinmover_setup_primary") -> tapResource("pinmover_setup_primary")
+                xml.contains("pinmover_finish_setup") -> tapResource("pinmover_finish_setup")
+                else -> SystemClock.sleep(300)
+            }
+        }
+        if (dumpHierarchy().contains("pinmover_start") || dumpHierarchy().contains("Mocking")) return
+        throw AssertionError("PinMover did not reach the coordinate screen after setup")
+    }
+
     private fun startPinMoverFromUi() {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
         waitForUiText("PinMover")
+        completeSetupIfNeeded()
         typeIntoField("pinmover_latitude", MOCK_LAT_TEXT)
         typeIntoField("pinmover_longitude", MOCK_LON_TEXT)
         tapResource("pinmover_start")
@@ -245,6 +263,7 @@ class MockLocationClientTest {
 
     private fun stopPinMoverFromUi() {
         bringPinMoverToFront()
+        completeSetupIfNeeded()
         tapResource("pinmover_stop")
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -258,6 +277,11 @@ class MockLocationClientTest {
         try {
             bringPinMoverToFront()
             hideKeyboard()
+            try {
+                completeSetupIfNeeded()
+            } catch (_: Throwable) {
+                // Best-effort cleanup should not fail the test teardown.
+            }
             device.findObject(By.res("pinmover_stop"))?.click()
         } catch (error: Throwable) {
             Log.w(TAG, "Best-effort PinMover stop failed", error)

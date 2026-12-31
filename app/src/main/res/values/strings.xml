@@ -2,13 +2,15 @@
 <resources>
     <string name="app_name">PinMover</string>
     <string name="purpose">PinMover is a location testing and privacy tool. It sets a mock location on this device using Android\'s official mock location APIs.</string>
-    <string name="step_notice">Choose PinMover as the mock location app in Developer options, then start a fixed coordinate. Guided setup comes in a later step.</string>
+    <string name="step_notice">The map home arrives in a later step. Until then, enter a coordinate here after setup is ready.</string>
     <string name="coordinate_heading">Fixed coordinate</string>
     <string name="latitude_label">Latitude</string>
     <string name="longitude_label">Longitude</string>
-    <string name="start_mocking">Start</string>
     <string name="stop_mocking">Stop</string>
+    <string name="start_mock_location">Start mock location</string>
+    <string name="stop_and_restore">Stop and restore real location</string>
     <string name="status_heading">Engine status</string>
+    <string name="status_chip_running">Mock location on</string>
     <string name="status_idle">Idle. Real location is unchanged.</string>
     <string name="status_starting">Starting mock location at %1$s…</string>
     <string name="status_running_fused">Mocking %1$s on GPS, network, and fused providers.</string>
@@ -26,4 +28,93 @@
     <string name="notification_channel_description">Shown while PinMover is feeding a mock location.</string>
     <string name="notification_title">PinMover is mocking location</string>
     <string name="notification_text">Holding %1$s</string>
+
+    <string name="setup_title">Setup</string>
+    <string name="setup_progress">%1$d/%2$d</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_not_now">Not now</string>
+    <string name="setup_go_to_map">Go to map</string>
+    <string name="setup_status_label">Status: %1$s</string>
+    <string name="setup_status_ready">Ready</string>
+    <string name="setup_status_needed">Needed</string>
+    <string name="setup_status_checked">Checked</string>
+    <string name="setup_status_not_selected">Not selected yet</string>
+    <string name="setup_status_denied">Denied</string>
+    <string name="setup_status_off">Off</string>
+    <string name="setup_status_on">On</string>
+    <string name="setup_status_allowed">Allowed</string>
+    <string name="setup_status_unavailable">Unavailable on this user</string>
+
+    <string name="setup_welcome_title">Set up mock location</string>
+    <string name="setup_welcome_body">PinMover sets a mock location for testing and privacy, using Android\'s official mock location setting.</string>
+    <string name="setup_welcome_checks_heading">Setup checks these items</string>
+    <string name="setup_welcome_check_developer">Developer options on</string>
+    <string name="setup_welcome_check_mock_app">PinMover selected as the mock location app</string>
+    <string name="setup_welcome_check_location">Approximate location allowed</string>
+    <string name="setup_welcome_check_device_location">Device location on</string>
+    <string name="setup_welcome_check_notifications">Stop notification, if this Android version asks</string>
+
+    <string name="setup_developer_title">Turn on Developer options</string>
+    <string name="setup_developer_body">Android hides the mock location app list until Developer options are on. Tap Build number seven times, then return here.</string>
+    <string name="setup_developer_pixel_path">On Pixel: Settings, About phone, Build number.</string>
+    <string name="setup_developer_samsung_path">On this phone: Settings, About phone, Software information, Build number.</string>
+    <string name="setup_developer_xiaomi_path">On this phone: Settings, About phone, OS version or MIUI version.</string>
+    <string name="setup_developer_huawei_path">On this phone: Settings, About phone, Build number.</string>
+    <string name="setup_developer_oneplus_path">On this phone: Settings, About device, Version, Build number.</string>
+    <string name="setup_developer_oppo_path">On this phone: Settings, About device, Version, Build number.</string>
+    <string name="setup_developer_vivo_path">On this phone: Settings, System management, About phone, Software version.</string>
+    <string name="setup_developer_generic_path">On this phone: open About phone and tap the build or version number seven times.</string>
+    <string name="setup_developer_step_1">Open About phone</string>
+    <string name="setup_developer_step_2">Tap Build number seven times</string>
+    <string name="setup_developer_step_3">Return to PinMover</string>
+    <string name="setup_open_about_phone">Open About phone</string>
+    <string name="setup_developer_unavailable_title">Developer options are unavailable</string>
+    <string name="setup_developer_unavailable_body">This work profile or secondary user cannot turn on Developer options. The device admin user must select PinMover as the mock location app.</string>
+
+    <string name="setup_mock_title">Select PinMover as the mock location app</string>
+    <string name="setup_mock_body">Android only lets the chosen app publish a mock location.</string>
+    <string name="setup_mock_step_1">Open Developer options</string>
+    <string name="setup_mock_step_2">Tap mock location app</string>
+    <string name="setup_mock_step_3">Choose PinMover</string>
+    <string name="setup_open_developer_options">Open Developer options</string>
+    <string name="setup_mock_missing_marker">PinMover is missing from the mock location list. Reinstall the app from Play so the official mock-location marker is present.</string>
+    <string name="setup_developer_intent_failed">This user cannot open Developer options. Ask the device admin user to select PinMover as the mock location app.</string>
+
+    <string name="setup_location_title">Allow approximate location</string>
+    <string name="setup_location_body">PinMover asks for approximate location so Android will allow the location foreground service and fused mock mode. PinMover does not upload device location.</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_open_app_settings">Open app settings</string>
+    <string name="setup_location_denied_body">Location permission is off. Allow it so PinMover can start a mock session. The map stays browsable, and Start stays blocked until this is granted.</string>
+    <string name="setup_location_permanent_body">Location permission is blocked. Open app settings and allow approximate location. PinMover will not show the system dialog again.</string>
+
+    <string name="setup_device_location_title">Turn on device location</string>
+    <string name="setup_device_location_body">If the system location toggle is off, a location foreground service cannot start.</string>
+    <string name="setup_open_location_settings">Open location settings</string>
+
+    <string name="setup_notifications_title">Allow the Stop notification</string>
+    <string name="setup_notifications_body">The ongoing notification is how Stop stays available when the screen is off.</string>
+    <string name="setup_notifications_denied_note">Notifications are off. Stop still works from the app. Android may hide the ongoing notification while a session runs.</string>
+    <string name="setup_open_notification_settings">Open notification settings</string>
+
+    <string name="setup_ready_title">Ready to mock</string>
+    <string name="setup_ready_body">PinMover can start a mock location. Other apps can still see the mock flag. Stop restores the real location.</string>
+    <string name="setup_ready_developer">Developer options on</string>
+    <string name="setup_ready_mock_app">PinMover selected as mock location app</string>
+    <string name="setup_ready_location_permission">Approximate location allowed</string>
+    <string name="setup_ready_device_location">Device location on</string>
+    <string name="setup_ready_notifications">Notifications allowed</string>
+    <string name="setup_ready_notifications_warning">Notifications off. Stop still works from the app.</string>
+
+    <string name="banner_developer_off">Developer options are off.</string>
+    <string name="banner_developer_unavailable">Developer options are unavailable on this user.</string>
+    <string name="banner_mock_app">PinMover is not the selected mock location app.</string>
+    <string name="banner_mock_revoked">The mock location app was changed. The session stopped and PinMover tried to restore the real location.</string>
+    <string name="banner_location_permission">Approximate location is required before mocking can start.</string>
+    <string name="banner_location_permanent">Approximate location is blocked. Open app settings to allow it.</string>
+    <string name="banner_device_location">Device location is off.</string>
+    <string name="banner_notifications">Notifications are off. Stop still works from the app.</string>
+    <string name="banner_fix">Fix</string>
+    <string name="finish_setup">Finish setup</string>
+    <string name="home_blocked_start">Finish setup before starting a mock location.</string>
 </resources>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0F6E6B</color>
+    <color name="pinmover_background">#F4F1EA</color>
+    <color name="pinmover_background_dark">#1B2428</color>
 </resources>
