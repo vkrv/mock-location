@@ -7,7 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import io.github.vkrv.pinmover.data.PlacesDatabase
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.map.MapPreferences
@@ -83,8 +82,8 @@ object DeviceSetup {
         grantNotificationPermission()
         SetupPreferences(context).markFlowFinished()
         MapPreferences(context).clear()
-        runBlocking { PlacesDatabase.get(context).placesDao().clearFavorites() }
-        runBlocking { PlacesDatabase.get(context).placesDao().clearHistory() }
+        val places = PinMoverApplication.repository(context)
+        runBlocking { places.clearAll() }
     }
 
     fun restoreDefaults() {

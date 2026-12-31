@@ -21,8 +21,11 @@ abstract class PlacesDatabase : RoomDatabase() {
         private var instance: PlacesDatabase? = null
 
         fun get(context: Context): PlacesDatabase {
-            return instance ?: synchronized(this) {
-                instance ?: build(context.applicationContext, NAME).also { instance = it }
+            instance?.takeIf { it.isOpen }?.let { return it }
+            return synchronized(this) {
+                instance?.takeIf { it.isOpen } ?: build(context.applicationContext, NAME).also {
+                    instance = it
+                }
             }
         }
 

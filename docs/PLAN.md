@@ -57,6 +57,7 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 5 places storage | Room database `pinmover_places.db`, local only, schema exported, no destructive fallback | Favorites and history need query, order, cap, and migration-safe persistence. DataStore is a poorer fit for 100 history rows and search. |
 | Step 5 history | Record a place when a mock session starts. Newest first, cap 100, collapse consecutive duplicate coordinates | Matches DESIGN.md section 4.5. |
 | Step 5 last pin | Keep the step 4 last-pin record, and restore it after activity or process restart | Lexa-style reopen on the last pin. Favorites stay a separate explicit save. |
+| Step 5 Room reopen | `PlacesDatabase.get` rebuilds a closed singleton, and `PinMoverApplication` rebinds its repository to that instance | The persistence test closes Room to prove disk storage. Later UI tests must not observe a closed database. |
 | Step 5 dark map | Keep OpenFreeMap `dark`, then raise water, road, building, and label contrast in MapLibre paint overrides | The stock dark style paints roads near `#181818` on `#0C0C0C`, so streets disappear. Overrides stay dark and keep the documented style URL. |
 | Step 5 live status | Put the running "Mock location on" chip in the pin sheet header | DESIGN.md 4.2 asks for a live chip. A separate strip above the sheet looked detached. |
 | Step 5 compact QA | After the API 36 design-QA pass, capture a 1080x2400 @ 420 dpi set and assert the bottom bar | Real phones are compact width. CI must show bottom navigation, not the rail. |

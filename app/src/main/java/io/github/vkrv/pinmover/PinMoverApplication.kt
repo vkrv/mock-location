@@ -19,10 +19,21 @@ class PinMoverApplication : Application() {
     lateinit var placesRepository: PlacesRepository
         private set
 
+    @Volatile
+    private var boundPlacesDatabase: PlacesDatabase? = null
+
+    fun bindPlacesDatabase() {
+        val database = PlacesDatabase.get(this)
+        if (!::placesRepository.isInitialized || boundPlacesDatabase !== database) {
+            placesRepository = PlacesRepository(database.placesDao())
+            boundPlacesDatabase = database
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         MapHttp.install(this)
-        placesRepository = PlacesRepository(PlacesDatabase.get(this).placesDao())
+        bindPlacesDatabase()
         val session = MockSessionStore(this)
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting
@@ -46,11 +57,11 @@ class PinMoverApplication : Application() {
 
         fun repository(context: android.content.Context): PlacesRepository {
             val app = context.applicationContext
-            return if (app is PinMoverApplication) {
-                app.placesRepository
-            } else {
-                PlacesRepository(PlacesDatabase.get(app).placesDao())
+            if (app is PinMoverApplication) {
+                app.bindPlacesDatabase()
+                return app.placesRepository
             }
+            return PlacesRepository(PlacesDatabase.get(app).placesDao())
         }
     }
 }

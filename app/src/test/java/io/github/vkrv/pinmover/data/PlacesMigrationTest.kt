@@ -42,6 +42,26 @@ class PlacesMigrationTest {
     }
 
     @Test
+    fun closeAndClearReopensTheSingletonAndKeepsRows() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(PlacesDatabase.NAME)
+        PlacesDatabase.closeAndClear()
+
+        val first = PlacesDatabase.get(context)
+        PlacesRepository(first.placesDao()) { 7_000L }
+            .saveFavorite(GeoCoordinate(48.858370, 2.294481), "Eiffel Tower")
+        PlacesDatabase.closeAndClear()
+
+        val reopened = PlacesDatabase.get(context)
+        assertEquals(
+            "Eiffel Tower",
+            PlacesRepository(reopened.placesDao()).favorites().single().name,
+        )
+        PlacesDatabase.closeAndClear()
+        context.deleteDatabase(PlacesDatabase.NAME)
+    }
+
+    @Test
     fun futureSchemaBumpsMustRegisterAMigrationPath() {
         assertEquals(1, PlacesDatabase.VERSION)
         assertTrue(PlacesMigrations.coversUpgrade(1, PlacesDatabase.VERSION))
