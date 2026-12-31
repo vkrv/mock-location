@@ -25,10 +25,16 @@ grant_runtime() {
 set_theme() {
   local theme="$1"
   if [ "$theme" = "dark" ]; then
-    adb shell cmd uimode night yes
+    adb shell cmd uimode night yes || true
+    adb shell settings put secure ui_night_mode 2 || true
+    export PINMOVER_NIGHT_MODE=yes
   else
-    adb shell cmd uimode night no
+    adb shell cmd uimode night no || true
+    adb shell settings put secure ui_night_mode 1 || true
+    export PINMOVER_NIGHT_MODE=no
   fi
+  sleep 1
+  echo "Requested theme=${theme}; uimode=$(adb shell cmd uimode night | tr -d '\r')"
 }
 
 set_font() {
@@ -52,14 +58,101 @@ prepare_ready() {
   adb shell appops set "$PACKAGE" android:mock_location allow
 }
 
+assert_theme_pixels() {
+  local path="$1"
+  local theme="$2"
+  python3 - "$path" "$theme" <<'PY'
+import struct, sys, zlib
+
+path, theme = sys.argv[1], sys.argv[2]
+data = open(path, "rb").read()
+if data[:8] != b"\x89PNG\r\n\x1a\n":
+    raise SystemExit(f"{path} is not a PNG")
+
+def chunks(buf):
+    offset = 8
+    while offset + 8 <= len(buf):
+        length = struct.unpack(">I", buf[offset:offset + 4])[0]
+        ctype = buf[offset + 4:offset + 8]
+        payload = buf[offset + 8:offset + 8 + length]
+        yield ctype, payload
+        offset += 12 + length
+
+width = height = None
+bit_depth = color_type = None
+idat = b""
+for ctype, payload in chunks(data):
+    if ctype == b"IHDR":
+        width, height, bit_depth, color_type = struct.unpack(">IIBB", payload[:10])
+    elif ctype == b"IDAT":
+        idat += payload
+    elif ctype == b"IEND":
+        break
+
+if width is None or bit_depth != 8 or color_type not in (2, 6):
+    raise SystemExit(f"{path}: unsupported PNG format")
+
+raw = zlib.decompress(idat)
+bpp = 3 if color_type == 2 else 4
+stride = width * bpp
+rows = []
+i = 0
+prev = bytearray(stride)
+for _ in range(height):
+    filter_type = raw[i]
+    i += 1
+    row = bytearray(raw[i:i + stride])
+    i += stride
+    if filter_type == 1:
+        for x in range(stride):
+            left = row[x - bpp] if x >= bpp else 0
+            row[x] = (row[x] + left) & 255
+    elif filter_type == 2:
+        for x in range(stride):
+            row[x] = (row[x] + prev[x]) & 255
+    elif filter_type == 3:
+        for x in range(stride):
+            left = row[x - bpp] if x >= bpp else 0
+            row[x] = (row[x] + ((left + prev[x]) // 2)) & 255
+    elif filter_type == 4:
+        def paeth(a, b, c):
+            p = a + b - c
+            pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+            if pa <= pb and pa <= pc:
+                return a
+            if pb <= pc:
+                return b
+            return c
+        for x in range(stride):
+            left = row[x - bpp] if x >= bpp else 0
+            up = prev[x]
+            up_left = prev[x - bpp] if x >= bpp else 0
+            row[x] = (row[x] + paeth(left, up, up_left)) & 255
+    elif filter_type != 0:
+        raise SystemExit(f"{path}: unsupported PNG filter {filter_type}")
+    rows.append(row)
+    prev = row
+
+cx, cy = width // 2, height // 2
+idx = cx * bpp
+r, g, b = rows[cy][idx], rows[cy][idx + 1], rows[cy][idx + 2]
+luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+print(f"{path}: center=({r},{g},{b}) luma={luma:.1f} theme={theme}")
+if theme == "dark" and luma > 90:
+    raise SystemExit(f"{path} is not dark (luma {luma:.1f})")
+if theme != "dark" and luma < 140:
+    raise SystemExit(f"{path} is not light (luma {luma:.1f})")
+PY
+}
+
 capture_variant() {
   local variant="$1"
-  python3 - "$OUT_DIR" "$variant" "$DRIVER" <<'PY'
+  python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
 import importlib.util
 import sys
 import time
 
-out_dir, variant, driver_path = sys.argv[1], sys.argv[2], sys.argv[3]
+out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
 ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
@@ -69,7 +162,7 @@ def shot(name):
     ui.screenshot(f"{out_dir}/{name}-{variant}.png")
 
 ui.force_stop()
-ui.launch()
+ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_setup_welcome")
 shot("setup-welcome")
 
@@ -91,12 +184,12 @@ shot("setup-blocked-home")
 PY
 
   prepare_ready
-  python3 - "$OUT_DIR" "$variant" "$DRIVER" <<'PY'
+  python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
 import importlib.util
 import sys
 import time
 
-out_dir, variant, driver_path = sys.argv[1], sys.argv[2], sys.argv[3]
+out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
 ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
@@ -106,7 +199,7 @@ def shot(name):
     ui.screenshot(f"{out_dir}/{name}-{variant}.png")
 
 ui.force_stop()
-ui.launch()
+ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_latitude")
 shot("home-idle")
 
@@ -124,6 +217,13 @@ else:
 shot("home-running")
 ui.tap(tag="pinmover_stop")
 PY
+
+  local theme="light"
+  if [ "$variant" = "dark" ]; then
+    theme="dark"
+  fi
+  assert_theme_pixels "$OUT_DIR/setup-welcome-${variant}.png" "$theme"
+  assert_theme_pixels "$OUT_DIR/home-idle-${variant}.png" "$theme"
 }
 
 ./gradlew --no-daemon :app:installDebug

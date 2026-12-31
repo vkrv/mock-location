@@ -113,9 +113,25 @@ class SetupRevokeTest {
     private fun launchPinMover() {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
+        dismissLocationOffWarningIfPresent()
         val appeared = device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), UI_TIMEOUT_MS)
         assertTrue("PinMover did not come to the foreground", appeared)
         SystemClock.sleep(500)
+    }
+
+    private fun dismissLocationOffWarningIfPresent() {
+        val deadline = SystemClock.elapsedRealtime() + 2_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (device.hasObject(By.pkg("com.google.android.gms"))) {
+                val dismiss = device.findObject(By.textContains("No thanks"))
+                    ?: device.findObject(By.textContains("No, thanks"))
+                    ?: device.findObject(By.text("Close"))
+                    ?: device.findObject(By.text("OK"))
+                if (dismiss != null) dismiss.click() else device.pressBack()
+                return
+            }
+            SystemClock.sleep(150)
+        }
     }
 
     private fun waitForRes(tag: String) =

@@ -91,11 +91,35 @@ def screenshot(path):
     print(f"Wrote {path}")
 
 
-def launch():
-    subprocess.check_call(
-        ["adb", "shell", "am", "start", "-W", "-n", "io.github.vkrv.pinmover/.MainActivity"]
-    )
+def launch(night_mode=None):
+    command = [
+        "adb", "shell", "am", "start", "-W", "-n",
+        "io.github.vkrv.pinmover/.MainActivity",
+    ]
+    if night_mode in ("yes", "no"):
+        command.extend(["--es", "pinmover_night_mode", night_mode])
+    subprocess.check_call(command)
     time.sleep(1.2)
+    dismiss_location_off_warning()
+
+
+def dismiss_location_off_warning():
+    deadline = time.time() + 2.0
+    while time.time() < deadline:
+        root = dump_ui()
+        packages = {node.attrib.get("package", "") for node in root.iter("node")}
+        if "com.google.android.gms" in packages:
+            for label in ("No thanks", "No, thanks", "Close", "OK", "Cancel"):
+                node = find_node(root, text=label)
+                if node is not None:
+                    x, y = bounds_center(node)
+                    subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
+                    time.sleep(0.4)
+                    return
+            subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
+            time.sleep(0.4)
+            return
+        time.sleep(0.2)
 
 
 def force_stop():

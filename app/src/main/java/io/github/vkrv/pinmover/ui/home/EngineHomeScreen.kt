@@ -34,6 +34,7 @@ import io.github.vkrv.pinmover.domain.SetupIssue
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.components.ReadinessBanner
+import io.github.vkrv.pinmover.ui.components.SessionStatusChip
 import io.github.vkrv.pinmover.ui.components.StartStopButton
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 
@@ -96,6 +97,9 @@ fun EngineHomeScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (running) {
+                SessionStatusChip(text = stringResource(R.string.status_chip_running))
+            }
 
             evaluation.primaryBlockingIssue?.let { issue ->
                 ReadinessBanner(
@@ -199,16 +203,6 @@ fun EngineHomeScreen(
                             enabled = evaluation.ready && engineStatus !is MockEngineStatus.Stopping,
                             loading = engineStatus is MockEngineStatus.Stopping,
                             testTag = PinMoverTestTags.START,
-                        )
-                    }
-                    if (!running && evaluation.ready) {
-                        StartStopButton(
-                            label = stringResource(R.string.stop_mocking),
-                            contentDescription = stringResource(R.string.stop_mocking),
-                            onClick = onStop,
-                            enabled = false,
-                            stop = true,
-                            testTag = PinMoverTestTags.STOP,
                         )
                     }
                     resultMessage?.let { message ->

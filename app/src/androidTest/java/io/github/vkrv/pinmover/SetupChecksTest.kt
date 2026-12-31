@@ -107,6 +107,8 @@ class SetupChecksTest {
         DeviceSetup.makeReady()
         DeviceSetup.disableLocation()
         launch()
+        DeviceSetup.dismissLocationOffWarningIfPresent()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
         composeRule.onNodeWithText("Device location is off.").assertIsDisplayed()
         composeRule.onNodeWithText("Open location settings").assertIsDisplayed()
@@ -134,6 +136,7 @@ class SetupChecksTest {
     private fun launch() {
         scenario?.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        DeviceSetup.dismissLocationOffWarningIfPresent()
         composeRule.waitForIdle()
     }
 

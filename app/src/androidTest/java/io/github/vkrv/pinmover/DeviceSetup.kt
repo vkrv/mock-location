@@ -2,7 +2,11 @@ package io.github.vkrv.pinmover
 
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.vkrv.pinmover.setup.SetupPreferences
 
 object DeviceSetup {
@@ -79,5 +83,38 @@ object DeviceSetup {
         allowMockApp()
         grantLocationPermission()
         grantNotificationPermission()
+    }
+
+    /**
+     * API 36 Google APIs shows Play services' LocationOffWarningActivity when
+     * PinMover opens with device location off. Dismiss it so Compose can see
+     * the blocked-home banner.
+     */
+    fun dismissLocationOffWarningIfPresent() {
+        val device = UiDevice.getInstance(instrumentation)
+        val deadline = SystemClock.elapsedRealtime() + 2_500
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val gmsDialog = device.hasObject(By.pkg("com.google.android.gms"))
+            if (gmsDialog) {
+                val dismiss = device.findObject(By.textContains("No thanks"))
+                    ?: device.findObject(By.textContains("No, thanks"))
+                    ?: device.findObject(By.text("Close"))
+                    ?: device.findObject(By.text("OK"))
+                    ?: device.findObject(By.text("Cancel"))
+                if (dismiss != null) {
+                    dismiss.click()
+                } else {
+                    device.pressBack()
+                }
+                device.wait(Until.hasObject(By.pkg(context.packageName)), 5_000)
+                return
+            }
+            if (device.hasObject(By.pkg(context.packageName)) &&
+                SystemClock.elapsedRealtime() > deadline - 1_200
+            ) {
+                return
+            }
+            SystemClock.sleep(150)
+        }
     }
 }

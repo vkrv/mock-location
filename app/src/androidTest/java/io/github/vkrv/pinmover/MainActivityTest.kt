@@ -43,7 +43,7 @@ class MainActivityTest {
         composeRule.onNodeWithTag(PinMoverTestTags.LATITUDE).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.LONGITUDE).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.START).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(PinMoverTestTags.STOP).assertIsDisplayed()
+        composeRule.onNodeWithText("Start mock location").assertIsDisplayed()
     }
 
     @Test

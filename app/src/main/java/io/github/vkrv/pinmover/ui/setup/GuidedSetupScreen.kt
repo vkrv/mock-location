@@ -106,6 +106,19 @@ fun GuidedSetupScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.testTag(PinMoverTestTags.PURPOSE),
             )
+            Text(
+                text = stringResource(R.string.setup_welcome_checks_heading),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            SetupInstructionCard(
+                lines = listOf(
+                    stringResource(R.string.setup_welcome_check_developer),
+                    stringResource(R.string.setup_welcome_check_mock_app),
+                    stringResource(R.string.setup_welcome_check_location),
+                    stringResource(R.string.setup_welcome_check_device_location),
+                    stringResource(R.string.setup_welcome_check_notifications),
+                ),
+            )
         }
 
         SetupStep.DeveloperOptions -> {

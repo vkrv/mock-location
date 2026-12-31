@@ -10,6 +10,7 @@
     <string name="start_mock_location">Start mock location</string>
     <string name="stop_and_restore">Stop and restore real location</string>
     <string name="status_heading">Engine status</string>
+    <string name="status_chip_running">Mock location on</string>
     <string name="status_idle">Idle. Real location is unchanged.</string>
     <string name="status_starting">Starting mock location at %1$s…</string>
     <string name="status_running_fused">Mocking %1$s on GPS, network, and fused providers.</string>
@@ -47,6 +48,12 @@
 
     <string name="setup_welcome_title">Set up mock location</string>
     <string name="setup_welcome_body">PinMover sets a mock location for testing and privacy, using Android\'s official mock location setting.</string>
+    <string name="setup_welcome_checks_heading">Setup checks these items</string>
+    <string name="setup_welcome_check_developer">Developer options on</string>
+    <string name="setup_welcome_check_mock_app">PinMover selected as the mock location app</string>
+    <string name="setup_welcome_check_location">Approximate location allowed</string>
+    <string name="setup_welcome_check_device_location">Device location on</string>
+    <string name="setup_welcome_check_notifications">Stop notification, if this Android version asks</string>
 
     <string name="setup_developer_title">Turn on Developer options</string>
     <string name="setup_developer_body">Android hides the mock location app list until Developer options are on. Tap Build number seven times, then return here.</string>
@@ -58,18 +65,18 @@
     <string name="setup_developer_oppo_path">On this phone: Settings, About device, Version, Build number.</string>
     <string name="setup_developer_vivo_path">On this phone: Settings, System management, About phone, Software version.</string>
     <string name="setup_developer_generic_path">On this phone: open About phone and tap the build or version number seven times.</string>
-    <string name="setup_developer_step_1">1  Open About phone</string>
-    <string name="setup_developer_step_2">2  Tap Build number seven times</string>
-    <string name="setup_developer_step_3">3  Return to PinMover</string>
+    <string name="setup_developer_step_1">Open About phone</string>
+    <string name="setup_developer_step_2">Tap Build number seven times</string>
+    <string name="setup_developer_step_3">Return to PinMover</string>
     <string name="setup_open_about_phone">Open About phone</string>
     <string name="setup_developer_unavailable_title">Developer options are unavailable</string>
     <string name="setup_developer_unavailable_body">This work profile or secondary user cannot turn on Developer options. The device admin user must select PinMover as the mock location app.</string>
 
     <string name="setup_mock_title">Select PinMover as the mock location app</string>
     <string name="setup_mock_body">Android only lets the chosen app publish a mock location.</string>
-    <string name="setup_mock_step_1">1  Open Developer options</string>
-    <string name="setup_mock_step_2">2  Tap mock location app</string>
-    <string name="setup_mock_step_3">3  Choose PinMover</string>
+    <string name="setup_mock_step_1">Open Developer options</string>
+    <string name="setup_mock_step_2">Tap mock location app</string>
+    <string name="setup_mock_step_3">Choose PinMover</string>
     <string name="setup_open_developer_options">Open Developer options</string>
     <string name="setup_mock_missing_marker">PinMover is missing from the mock location list. Reinstall the app from Play so the official mock-location marker is present.</string>
     <string name="setup_developer_intent_failed">This user cannot open Developer options. Ask the device admin user to select PinMover as the mock location app.</string>
