@@ -14,8 +14,10 @@ enable_location() {
 
 grant_runtime_permissions() {
   adb shell pm grant "$PINMOVER" android.permission.ACCESS_COARSE_LOCATION || true
-  adb shell pm grant "$CLIENT" android.permission.ACCESS_FINE_LOCATION || true
-  adb shell pm grant "$CLIENT" android.permission.ACCESS_COARSE_LOCATION || true
+  if adb shell pm path "$CLIENT" >/dev/null 2>&1; then
+    adb shell pm grant "$CLIENT" android.permission.ACCESS_FINE_LOCATION || true
+    adb shell pm grant "$CLIENT" android.permission.ACCESS_COARSE_LOCATION || true
+  fi
   if [ "$API_LEVEL" -ge 33 ]; then
     adb shell pm grant "$PINMOVER" android.permission.POST_NOTIFICATIONS || true
   fi

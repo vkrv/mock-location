@@ -5,12 +5,15 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -35,23 +38,39 @@ class FusedMockController(
     @SuppressLint("MissingPermission")
     fun start(location: Location) {
         ensureLocationPermission()
-        Tasks.await(client.setMockMode(true), TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        Tasks.await(client.setMockLocation(location), TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        awaitTask(client.setMockMode(true))
+        awaitTask(client.setMockLocation(location))
     }
 
     @SuppressLint("MissingPermission")
     fun push(location: Location) {
         ensureLocationPermission()
-        Tasks.await(client.setMockLocation(location), TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        awaitTask(client.setMockLocation(location))
     }
 
     @SuppressLint("MissingPermission")
     fun stop() {
         try {
             ensureLocationPermission()
-            Tasks.await(client.setMockMode(false), TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            awaitTask(client.setMockMode(false))
         } catch (error: Exception) {
             Log.w(TAG, "Failed to disable fused mock mode", error)
+        }
+    }
+
+    private fun <T> awaitTask(task: Task<T>): T {
+        // Play services refuses Tasks.await on the main thread. Launch cleanup
+        // and service destroy can land there, so hop to a worker when needed.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            return Tasks.await(task, TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+        val executor = Executors.newSingleThreadExecutor()
+        return try {
+            executor.submit<T> {
+                Tasks.await(task, TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            }.get(TASK_TIMEOUT_SECONDS + 1, TimeUnit.SECONDS)
+        } finally {
+            executor.shutdownNow()
         }
     }
 

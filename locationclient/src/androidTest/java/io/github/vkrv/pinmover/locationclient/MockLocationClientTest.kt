@@ -202,7 +202,8 @@ class MockLocationClientTest {
     private fun startPinMoverFromUi() {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
-        waitForUiText("Start")
+        waitForUiText("PinMover")
+        scrollUntilVisible("Start")
         typeIntoField("pinmover_latitude", "Latitude", MOCK_LAT_TEXT)
         typeIntoField("pinmover_longitude", "Longitude", MOCK_LON_TEXT)
         tapLabeled("Start")
@@ -232,6 +233,7 @@ class MockLocationClientTest {
     private fun stopPinMoverIfRunning() {
         try {
             bringPinMoverToFront()
+            scrollUntilVisible("Stop")
             if (dumpHierarchy().contains("Stop")) {
                 tapLabeled("Stop")
             }
@@ -273,20 +275,38 @@ class MockLocationClientTest {
             if (dumpHierarchy().contains(text)) return
             SystemClock.sleep(300)
         }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "PinMover UI did not show '$text'\n$xml")
         throw AssertionError("PinMover UI did not show '$text'")
+    }
+
+    private fun scrollUntilVisible(text: String) {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (dumpHierarchy().contains(text)) return
+            swipeUp()
+            SystemClock.sleep(300)
+        }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "PinMover UI never showed '$text' after scrolling\n$xml")
+        throw AssertionError("PinMover UI did not show '$text'")
+    }
+
+    private fun swipeUp() {
+        device.swipe(
+            device.displayWidth / 2,
+            (device.displayHeight * 0.7).toInt(),
+            device.displayWidth / 2,
+            (device.displayHeight * 0.3).toInt(),
+            20,
+        )
     }
 
     private fun waitForNode(tag: String, label: String): UiNode {
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             findNode(dumpHierarchy(), tag, label)?.let { return it }
-            device.swipe(
-                device.displayWidth / 2,
-                (device.displayHeight * 0.7).toInt(),
-                device.displayWidth / 2,
-                (device.displayHeight * 0.3).toInt(),
-                20,
-            )
+            swipeUp()
             SystemClock.sleep(300)
         }
         val xml = dumpHierarchy()
