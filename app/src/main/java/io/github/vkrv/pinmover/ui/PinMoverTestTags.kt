@@ -32,6 +32,7 @@ object PinMoverTestTags {
     const val MAP_READY = "pinmover_map_ready"
     const val MAP_FALLBACK = "pinmover_map_fallback"
     const val SEARCH = "pinmover_search"
+    const val SEARCH_BACK = "pinmover_search_back"
     const val SEARCH_FIELD = "pinmover_search_field"
     const val SEARCH_RESULT = "pinmover_search_result"
     const val SEARCH_EMPTY = "pinmover_search_empty"

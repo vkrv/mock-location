@@ -246,8 +246,11 @@ while time.time() < deadline:
     if ui.exists(tag="pinmover_search_result") or ui.exists(tag="pinmover_search_error") or ui.exists(tag="pinmover_search_empty"):
         break
     time.sleep(0.4)
+ui.hide_ime()
 shot("search-results")
-ui.launch(night_mode=night_mode)
+# searchOpen is saveable, so relaunching MainActivity can leave search on screen.
+if ui.exists(tag="pinmover_search_back"):
+    ui.tap(tag="pinmover_search_back")
 ui.wait_for(tag="pinmover_start")
 
 ui.tap(tag="pinmover_start")

@@ -62,6 +62,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     var intentFailed by rememberSaveable { mutableStateOf(false) }
     var destination by rememberSaveable { mutableStateOf(HomeDestination.Map.name) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
+    var searchVisible by rememberSaveable { mutableStateOf(false) }
     var pendingStartLat by rememberSaveable { mutableStateOf<Double?>(null) }
     var pendingStartLon by rememberSaveable { mutableStateOf<Double?>(null) }
 
@@ -223,8 +224,9 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                 onDestination = {
                     destination = it.name
                     licensesOpen = false
+                    searchVisible = false
                 },
-                hideNavigation = licensesOpen,
+                hideNavigation = licensesOpen || searchVisible,
             ) {
                 when {
                     licensesOpen -> LicenseScreen(onBack = { licensesOpen = false })
@@ -242,6 +244,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                         onStop = { MockLocationService.stop(context) },
                         onFinishSetup = { openSetup(evaluation.firstIncompleteStep) },
                         onFixIssue = ::handleFix,
+                        onSearchVisible = { searchVisible = it },
                     )
                     current == HomeDestination.Places -> EmptyDestinationScreen(
                         title = stringResource(R.string.nav_places),

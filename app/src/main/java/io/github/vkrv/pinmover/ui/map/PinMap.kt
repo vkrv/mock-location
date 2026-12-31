@@ -1,6 +1,11 @@
 package io.github.vkrv.pinmover.ui.map
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.Path
 import android.view.Gravity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -32,6 +37,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.annotations.IconFactory
 import org.maplibre.android.annotations.MarkerOptions
 
 @Composable
@@ -154,7 +160,11 @@ fun PinMap(
         mapView.setBackgroundColor(mapLoadColor(darkTheme))
     }
 
-    LaunchedEffect(mapRef, styleReady, selectedPin) {
+    val pinIcon = remember(context) {
+        IconFactory.getInstance(context).fromBitmap(pinMarkerBitmap(context))
+    }
+
+    LaunchedEffect(mapRef, styleReady, selectedPin, pinIcon) {
         val map = mapRef ?: return@LaunchedEffect
         if (!styleReady) return@LaunchedEffect
         map.clear()
@@ -162,6 +172,7 @@ fun PinMap(
             map.addMarker(
                 MarkerOptions()
                     .position(LatLng(pin.latitude, pin.longitude))
+                    .icon(pinIcon)
                     .title(CoordinateFormatter.formatPair(pin)),
             )
         }
@@ -187,3 +198,31 @@ fun PinMap(
 
 internal fun mapLoadColor(darkTheme: Boolean): Int =
     if (darkTheme) AndroidColor.parseColor("#1B2428") else AndroidColor.parseColor("#F4F1EA")
+
+private fun pinMarkerBitmap(context: Context): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val width = (40 * density).toInt().coerceAtLeast(40)
+    val height = (52 * density).toInt().coerceAtLeast(52)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.parseColor("#0F6E6B") }
+    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.parseColor("#F4F1EA")
+        style = Paint.Style.STROKE
+        strokeWidth = 3f * density
+    }
+    val hole = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.parseColor("#F4F1EA") }
+    val path = Path().apply {
+        val cx = width / 2f
+        val top = height * 0.08f
+        val bottom = height * 0.96f
+        moveTo(cx, bottom)
+        cubicTo(cx - width * 0.42f, height * 0.62f, cx - width * 0.38f, top, cx, top)
+        cubicTo(cx + width * 0.38f, top, cx + width * 0.42f, height * 0.62f, cx, bottom)
+        close()
+    }
+    canvas.drawPath(path, fill)
+    canvas.drawPath(path, stroke)
+    canvas.drawCircle(width / 2f, height * 0.36f, width * 0.14f, hole)
+    return bitmap
+}

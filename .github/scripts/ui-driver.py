@@ -82,6 +82,16 @@ def type_into(tag, value):
     time.sleep(0.3)
 
 
+def hide_ime():
+    dump = subprocess.check_output(["adb", "shell", "dumpsys", "input_method"], text=True)
+    if "mInputShown=true" not in dump:
+        return
+    # BACK hides the IME first. A second BACK would leave search, so tap the
+    # app bar instead of sending another key.
+    subprocess.check_call(["adb", "shell", "input", "tap", "360", "120"])
+    time.sleep(0.3)
+
+
 def screenshot(path):
     png = subprocess.check_output(["adb", "exec-out", "screencap", "-p"])
     if not png:

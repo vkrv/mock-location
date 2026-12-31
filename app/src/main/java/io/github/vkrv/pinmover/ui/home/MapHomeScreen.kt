@@ -73,6 +73,7 @@ fun MapHomeScreen(
     onStop: () -> Unit,
     onFinishSetup: () -> Unit,
     onFixIssue: (SetupIssue) -> Unit,
+    onSearchVisible: (Boolean) -> Unit = {},
 ) {
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
@@ -161,6 +162,10 @@ fun MapHomeScreen(
         if (!tilesReady && !tilesFailed) {
             tilesFailed = true
         }
+    }
+
+    LaunchedEffect(searchOpen) {
+        onSearchVisible(searchOpen)
     }
 
     if (searchOpen) {
