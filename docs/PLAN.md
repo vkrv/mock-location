@@ -69,7 +69,7 @@ These are recorded now. They are submitted in step 9 with the store listing.
 Recorded now so the permanent store identity stays consistent:
 
 - Play Store title: `PinMover: Fake GPS Location` (27 characters).
-- Draft short description: `Mock location changer with routes, GPX import and a floating joystick.`
+- Draft short description: `Mock location changer with routes, GPX, joystick and floating playback controls.`
 - Keep `Free`, `No Ads`, and `Best` out of the title, per Play metadata policy.
 - Mention that the app is ad-free in the full description.
 - Position the listing as a location testing and privacy tool.
@@ -190,15 +190,17 @@ Acceptance criteria:
 
 Verification:
 
-- Unit tests for interpolation, loop, pause, and GPX parsing (including invalid files).
+- Playback engine supports pause, resume, seek forward/back, rate multiplier (0.5x to 4x), and hold-to-scan, behind one `PlaybackController` (see [DESIGN.md](DESIGN.md) section 4.7.1); in-app playback sheet exposes these controls.
+- Unit tests for interpolation, loop, pause, and GPX parsing (including invalid files). Also unit tests for seek clamping, loop wrap, rate changes, and pause holding the coordinate.
 - Instrumented test: a short route updates the companion test app, then stop restores providers.
 - Design-QA gate screenshots for the editor and playback sheet.
 
-### 7. Quick controls
+### 7. Quick controls (joystick, playback widget, tile)
 
 Acceptance criteria:
 
 - Floating joystick overlay from [DESIGN.md](DESIGN.md) section 4.7.
+- Floating playback widget from [DESIGN.md](DESIGN.md) section 4.7.1: pause, resume, rewind, fast-forward, and speed over other apps, mirrored as notification actions.
 - Quick Settings tile to start/stop or open the app, obeying foreground-service start rules in [RELIABILITY.md](RELIABILITY.md).
 - Overlay permission requested only when the joystick is used.
 - Notification Stop still works with the screen off.
@@ -208,6 +210,8 @@ Verification:
 
 - Instrumented or UI Automator test for the tile.
 - Manual overlay check: joystick moves the mock location; dismissing it leaves a consistent engine state.
+- Instrumented test: with a route playing and PinMover in the background, triggering the widget's or notification's pause, rewind, and fast-forward changes what the companion client receives accordingly (paused coordinate holds, seek jumps along the polyline).
+- Screenshots of the playback widget expanded and collapsed, light and dark.
 - Design-QA gate screenshots for the tile is not required; screenshot the in-app joystick entry and the permission rationale.
 
 ### 8. Reliability and polish
