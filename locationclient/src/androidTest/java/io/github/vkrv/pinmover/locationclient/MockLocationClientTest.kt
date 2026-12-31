@@ -14,7 +14,10 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationCallback
@@ -34,8 +37,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 
 /**
  * Separate-UID client that proves PinMover's mock is visible in the
@@ -203,10 +204,9 @@ class MockLocationClientTest {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
         waitForUiText("PinMover")
-        scrollUntilVisible("Start")
-        typeIntoField("pinmover_latitude", "Latitude", MOCK_LAT_TEXT)
-        typeIntoField("pinmover_longitude", "Longitude", MOCK_LON_TEXT)
-        tapLabeled("Start")
+        typeIntoField("pinmover_latitude", MOCK_LAT_TEXT)
+        typeIntoField("pinmover_longitude", MOCK_LON_TEXT)
+        tapResource("pinmover_start")
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             val xml = dumpHierarchy()
@@ -221,7 +221,7 @@ class MockLocationClientTest {
 
     private fun stopPinMoverFromUi() {
         bringPinMoverToFront()
-        tapLabeled("Stop")
+        tapResource("pinmover_stop")
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             if (dumpHierarchy().contains("Idle. Real location is unchanged.")) return
@@ -233,11 +233,9 @@ class MockLocationClientTest {
     private fun stopPinMoverIfRunning() {
         try {
             bringPinMoverToFront()
-            scrollUntilVisible("Stop")
-            if (dumpHierarchy().contains("Stop")) {
-                tapLabeled("Stop")
-            }
-        } catch (error: Exception) {
+            hideKeyboard()
+            device.findObject(By.res("pinmover_stop"))?.click()
+        } catch (error: Throwable) {
             Log.w(TAG, "Best-effort PinMover stop failed", error)
         }
     }
@@ -247,26 +245,38 @@ class MockLocationClientTest {
         SystemClock.sleep(500)
     }
 
-    private fun typeIntoField(tag: String, label: String, value: String) {
-        tapStatusHeading()
-        val node = waitForNode(tag, label)
-        tapCenter(node)
+    private fun typeIntoField(tag: String, value: String) {
+        val field = waitForObject(tag)
+        field.click()
         SystemClock.sleep(200)
-        shell("input keyevent KEYCODE_MOVE_END")
-        repeat(16) { shell("input keyevent KEYCODE_DEL") }
-        shell("input text $value")
-        tapStatusHeading()
+        field.text = value
+        hideKeyboard()
     }
 
-    private fun tapLabeled(label: String) {
-        tapStatusHeading()
-        val node = waitForNode(label.lowercase(), label)
-        tapCenter(node)
+    private fun tapResource(tag: String) {
+        waitForObject(tag).click()
+        hideKeyboard()
     }
 
-    private fun tapStatusHeading() {
-        findNode(dumpHierarchy(), tag = null, label = "Engine status")?.let(::tapCenter)
-        SystemClock.sleep(200)
+    private fun waitForObject(tag: String): UiObject2 {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            hideKeyboard()
+            device.findObject(By.res(tag))?.let { return it }
+            swipeUp()
+            SystemClock.sleep(300)
+        }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "Missing node tag=$tag\n$xml")
+        throw AssertionError("Missing field $tag")
+    }
+
+    private fun hideKeyboard() {
+        val dump = shell("dumpsys input_method")
+        if (dump.contains("mInputShown=true")) {
+            device.pressBack()
+            SystemClock.sleep(300)
+        }
     }
 
     private fun waitForUiText(text: String) {
@@ -280,18 +290,6 @@ class MockLocationClientTest {
         throw AssertionError("PinMover UI did not show '$text'")
     }
 
-    private fun scrollUntilVisible(text: String) {
-        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (dumpHierarchy().contains(text)) return
-            swipeUp()
-            SystemClock.sleep(300)
-        }
-        val xml = dumpHierarchy()
-        Log.e(TAG, "PinMover UI never showed '$text' after scrolling\n$xml")
-        throw AssertionError("PinMover UI did not show '$text'")
-    }
-
     private fun swipeUp() {
         device.swipe(
             device.displayWidth / 2,
@@ -302,56 +300,10 @@ class MockLocationClientTest {
         )
     }
 
-    private fun waitForNode(tag: String, label: String): UiNode {
-        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline) {
-            findNode(dumpHierarchy(), tag, label)?.let { return it }
-            swipeUp()
-            SystemClock.sleep(300)
-        }
-        val xml = dumpHierarchy()
-        Log.e(TAG, "Missing node tag=$tag label=$label\n$xml")
-        throw AssertionError("Missing field $tag")
-    }
-
     private fun dumpHierarchy(): String {
         val dump = java.io.File(context.cacheDir, "pinmover-ui.xml")
         device.dumpWindowHierarchy(dump)
         return dump.readText()
-    }
-
-    private fun findNode(xml: String, tag: String?, label: String): UiNode? {
-        val parser = XmlPullParserFactory.newInstance().newPullParser()
-        parser.setInput(xml.reader())
-        var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            if (event == XmlPullParser.START_TAG && parser.name == "node") {
-                val resourceId = parser.getAttributeValue(null, "resource-id").orEmpty()
-                val text = parser.getAttributeValue(null, "text").orEmpty()
-                val desc = parser.getAttributeValue(null, "content-desc").orEmpty()
-                val bounds = parser.getAttributeValue(null, "bounds").orEmpty()
-                val matchesTag = tag != null && (
-                    resourceId == tag ||
-                        resourceId.endsWith("/$tag") ||
-                        resourceId.endsWith(":$tag")
-                    )
-                val matchesLabel = text == label || desc == label
-                if ((matchesTag || matchesLabel) && bounds.isNotBlank()) {
-                    return UiNode(bounds)
-                }
-            }
-            event = parser.next()
-        }
-        return null
-    }
-
-    private fun tapCenter(node: UiNode) {
-        val match = BOUNDS.matchEntire(node.bounds) ?: return
-        val left = match.groupValues[1].toInt()
-        val top = match.groupValues[2].toInt()
-        val right = match.groupValues[3].toInt()
-        val bottom = match.groupValues[4].toInt()
-        shell("input tap ${(left + right) / 2} ${(top + bottom) / 2}")
     }
 
     private fun enterDoze(): Boolean {
@@ -497,8 +449,6 @@ class MockLocationClientTest {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
-    private data class UiNode(val bounds: String)
-
     companion object {
         private const val TAG = "PinMoverClientTest"
         private const val PINMOVER_PACKAGE = "io.github.vkrv.pinmover"
@@ -513,6 +463,5 @@ class MockLocationClientTest {
         private const val BACKGROUND_HOLD_MS = 45_000L
         private const val SCREEN_OFF_HOLD_MS = 60_000L
         private const val DOZE_HOLD_MS = 60_000L
-        private val BOUNDS = Regex("""\[(\d+),(\d+)\]\[(\d+),(\d+)\]""")
     }
 }
