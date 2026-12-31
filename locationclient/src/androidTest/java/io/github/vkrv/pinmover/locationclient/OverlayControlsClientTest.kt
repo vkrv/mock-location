@@ -117,8 +117,6 @@ class OverlayControlsClientTest {
         assertNotNull(waitForMockNearRoute(TIMEOUT_MS))
         leavePinMoverForClient()
 
-        device.openNotification()
-        device.wait(Until.hasObject(By.desc("Pause")), UI_TIMEOUT_MS)
         clickNotificationAction("Pause")
         device.pressBack()
         SystemClock.sleep(1_500)
@@ -132,7 +130,6 @@ class OverlayControlsClientTest {
             assertTrue(!fix.hasSpeed() || fix.speed <= 0.15f)
         }
 
-        device.openNotification()
         clickNotificationAction("Fast-forward")
         device.pressBack()
         SystemClock.sleep(1_500)
@@ -140,7 +137,6 @@ class OverlayControlsClientTest {
         assertNotNull("Notification fast-forward did not jump the mock", afterForward)
         assertTrue(distanceMeters(hold, afterForward!!) > 20.0)
 
-        device.openNotification()
         clickNotificationAction("Rewind")
         device.pressBack()
         SystemClock.sleep(1_500)
@@ -236,11 +232,17 @@ class OverlayControlsClientTest {
     private fun clickNotificationAction(label: String) {
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
+            device.openNotification()
             val action = device.findObject(By.desc(label))
                 ?: device.findObject(By.text(label))
             if (action != null) {
-                action.click()
-                return
+                try {
+                    val bounds = action.visibleBounds
+                    device.click(bounds.centerX(), bounds.centerY())
+                    return
+                } catch (_: androidx.test.uiautomator.StaleObjectException) {
+                    // The 1 Hz route notification rebuilds shade actions.
+                }
             }
             SystemClock.sleep(300)
         }

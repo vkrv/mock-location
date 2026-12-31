@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
@@ -49,12 +50,14 @@ class OverlayWindowHost(
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             setContent(content)
         }
         val layout = overlayParams(position)
         windowManager.addView(view, layout)
         composeView = view
         params = layout
+        OverlayDump.attach(view)
     }
 
     fun updateContent(content: @Composable () -> Unit) {
@@ -76,6 +79,7 @@ class OverlayWindowHost(
 
     fun hide() {
         val view = composeView ?: return
+        OverlayDump.detach(view)
         runCatching { windowManager.removeView(view) }
         composeView = null
         params = null

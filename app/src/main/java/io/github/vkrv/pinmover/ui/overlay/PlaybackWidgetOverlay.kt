@@ -74,7 +74,10 @@ fun PlaybackWidgetOverlay(
     onDragEnd: () -> Unit,
 ) {
     Box(
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        modifier = Modifier.semantics {
+            testTagsAsResourceId = true
+            contentDescription = state.routeName.ifBlank { "Playback controls" }
+        },
     ) {
         if (state.collapsed) {
             WidgetPuck(state = state, onExpand = onExpand, onDrag = onDrag, onDragEnd = onDragEnd)

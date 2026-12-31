@@ -55,8 +55,12 @@ fun JoystickOverlay(
     onDragWindow: (Float, Float) -> Unit,
     onDragWindowEnd: () -> Unit,
 ) {
+    val overlayDescription = stringResource(R.string.joystick_pad)
     Box(
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        modifier = Modifier.semantics {
+            testTagsAsResourceId = true
+            contentDescription = overlayDescription
+        },
     ) {
         if (collapsed) {
             val expandDescription = stringResource(R.string.joystick_expand)

@@ -30,6 +30,7 @@ import io.github.vkrv.pinmover.engine.PlaybackController
 import io.github.vkrv.pinmover.engine.PlaybackFix
 import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.engine.ScanDirection
+import io.github.vkrv.pinmover.overlay.OverlayDump
 import io.github.vkrv.pinmover.overlay.OverlayPreferences
 import io.github.vkrv.pinmover.overlay.SessionOverlayController
 
@@ -98,6 +99,7 @@ class MockLocationService : Service() {
         sessionStore = MockSessionStore(this)
         overlayPreferences = OverlayPreferences(this)
         overlays = SessionOverlayController(this)
+        OverlayDump.clear(this)
         createNotificationChannel()
     }
 
@@ -184,6 +186,7 @@ class MockLocationService : Service() {
     override fun onDestroy() {
         worker.removeCallbacksAndMessages(null)
         overlays?.destroy()
+        OverlayDump.clear(this)
         cleanupEngine()
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting ||

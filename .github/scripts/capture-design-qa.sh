@@ -472,13 +472,28 @@ subprocess.check_call([
     "adb", "shell", "am", "start", "-W", "-n",
     "io.github.vkrv.pinmover.locationclient/.ClientActivity",
 ])
-time.sleep(1.2)
-if not (ui.exists(tag="pinmover_widget") or ui.exists(tag="pinmover_widget_pause")):
-    raise SystemExit("Playback widget did not appear over the other app")
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_widget") or ui.exists(tag="pinmover_widget_pause"):
+        break
+    time.sleep(0.4)
+else:
+    root = ui.dump_ui()
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    descs = [node.attrib.get("content-desc", "") for node in root.iter("node") if node.attrib.get("content-desc")]
+    windows = subprocess.check_output(["adb", "shell", "dumpsys", "window", "windows"], text=True)
+    overlay_lines = [line.strip() for line in windows.splitlines() if "pinmover" in line.lower() or "APPLICATION_OVERLAY" in line or "ty=2038" in line]
+    raise SystemExit(
+        f"Playback widget did not appear over the other app ids={ids[:40]} descs={descs[:20]} windows={overlay_lines[:12]}"
+    )
 shot("widget-expanded-over-app")
 ui.tap(tag="pinmover_widget_collapse")
-time.sleep(0.6)
-if not ui.exists(tag="pinmover_widget_puck"):
+deadline = time.time() + 10
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_widget_puck"):
+        break
+    time.sleep(0.4)
+else:
     raise SystemExit("Collapsed playback puck did not appear")
 shot("widget-collapsed-over-app")
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-notifications"])
@@ -499,9 +514,15 @@ subprocess.check_call([
     "adb", "shell", "am", "start", "-W", "-n",
     "io.github.vkrv.pinmover.locationclient/.ClientActivity",
 ])
-time.sleep(1.0)
-if not (ui.exists(tag="pinmover_joystick") or ui.exists(tag="pinmover_joystick_pad")):
-    raise SystemExit("Joystick overlay did not appear over the other app")
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_joystick") or ui.exists(tag="pinmover_joystick_pad"):
+        break
+    time.sleep(0.4)
+else:
+    root = ui.dump_ui()
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise SystemExit(f"Joystick overlay did not appear over the other app ids={ids[:40]}")
 shot("joystick-overlay")
 
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "io.github.vkrv.pinmover/.tile.PinMoverTileService"])

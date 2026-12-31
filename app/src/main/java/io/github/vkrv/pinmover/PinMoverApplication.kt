@@ -11,6 +11,7 @@ import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.MockLocationEngine
 import io.github.vkrv.pinmover.engine.MockSessionStore
 import io.github.vkrv.pinmover.map.MapHttp
+import io.github.vkrv.pinmover.overlay.OverlayDump
 
 /**
  * On a cold start that is not already running a session, clear leftover test
@@ -48,6 +49,7 @@ class PinMoverApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        OverlayDump.clear(this)
         MapHttp.install(this)
         bindPlacesDatabase()
         bindRoutesDatabase()
