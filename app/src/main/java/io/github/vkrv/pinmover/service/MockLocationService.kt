@@ -395,8 +395,10 @@ class MockLocationService : Service() {
             .setContentIntent(openApp)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        // Standard notifications show three actions. Stop stays first so a
-        // route session never hides the screen-off Stop control.
+        // Stop stays a standard action so a collapsed notification still
+        // exposes the screen-off Stop control. Route playback uses a two-row
+        // custom view for Stop, Pause/Resume, Rewind, and Fast-forward so
+        // those labels are not clipped and are not repeated as extra actions.
         builder.addAction(0, getString(R.string.stop_mocking), stop)
         if (playback != null) {
             val paused = lastFix?.paused == true
@@ -404,11 +406,7 @@ class MockLocationService : Service() {
             val togglePause = servicePendingIntent(3, ACTION_TOGGLE_PAUSE)
             val fastForward = servicePendingIntent(4, ACTION_FAST_FORWARD)
             val pauseLabel = getString(if (paused) R.string.playback_resume else R.string.playback_pause)
-            builder
-                .addAction(0, getString(R.string.playback_rewind), rewind)
-                .addAction(0, pauseLabel, togglePause)
-                .addAction(0, getString(R.string.playback_fast_forward), fastForward)
-            val expanded = RemoteViews(packageName, R.layout.notification_route_playback).apply {
+            val controls = RemoteViews(packageName, R.layout.notification_route_playback).apply {
                 setTextViewText(R.id.notification_pause, pauseLabel)
                 setOnClickPendingIntent(R.id.notification_stop, stop)
                 setOnClickPendingIntent(R.id.notification_rewind, rewind)
@@ -417,7 +415,8 @@ class MockLocationService : Service() {
             }
             builder
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomBigContentView(expanded)
+                .setCustomContentView(controls)
+                .setCustomBigContentView(controls)
         }
         return builder.build()
     }

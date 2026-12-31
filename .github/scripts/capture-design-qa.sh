@@ -220,9 +220,9 @@ ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_search")
 wait_for_map_or_fallback()
 # Give vector tiles time to paint when the network can reach OpenFreeMap.
-deadline = time.time() + 22
+deadline = time.time() + 32
 while time.time() < deadline:
-    if ui.exists(tag="pinmover_map_fallback") or ui.exists(tag="pinmover_map_ready"):
+    if ui.exists(tag="pinmover_map_ready"):
         break
     time.sleep(0.5)
 time.sleep(2)
@@ -395,6 +395,11 @@ launch_extra(
     "--es", "pinmover_playback_rate", "2.0",
 )
 ui.wait_for(tag="pinmover_playback_sheet", timeout=20)
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
+        break
+    time.sleep(0.4)
 time.sleep(1.2)
 shot("playback-playing-2x")
 ui.tap(tag="pinmover_playback_pause")
@@ -431,7 +436,7 @@ command = [
 if night_mode in ("yes", "no"):
     command.extend(["--es", "pinmover_night_mode", night_mode])
 subprocess.check_call(command)
-ui.wait_for(tag="pinmover_map_fallback", timeout=25)
+ui.wait_for(tag="pinmover_map_fallback", timeout=35)
 time.sleep(0.6)
 ui.screenshot(f"{out_dir}/map-offline-fallback-{variant}.png")
 PY
