@@ -1,6 +1,7 @@
 package io.github.vkrv.pinmover
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,7 +51,9 @@ class SetupChecksTest {
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_PROGRESS).assertIsDisplayed()
         composeRule.onNodeWithText("2/6").assertIsDisplayed()
         composeRule.onNodeWithText("Status: Not selected yet").assertIsDisplayed()
-        composeRule.onNodeWithText("Open Developer options").assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.SETUP_PRIMARY)
+            .assertIsDisplayed()
+            .assertTextEquals("Open Developer options")
     }
 
     @Test
@@ -61,7 +64,9 @@ class SetupChecksTest {
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_CONTINUE).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Turn on Developer options").assertIsDisplayed()
-        composeRule.onNodeWithText("Open About phone").assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.SETUP_PRIMARY)
+            .assertIsDisplayed()
+            .assertTextEquals("Open About phone")
         composeRule.onNodeWithText("Status: Off").assertIsDisplayed()
     }
 
