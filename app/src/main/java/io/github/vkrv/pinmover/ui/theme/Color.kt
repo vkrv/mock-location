@@ -15,6 +15,8 @@ val DarkPrimary = Color(0xFF7DCDC8)
 
 val LightSecondary = Copper
 val DarkSecondary = Color(0xFFE0A07A)
+/** Darker copper so sand Stop labels meet 4.5:1 on the light brand fallback. */
+val StopCopperAccessible = Color(0xFF9A4E28)
 val LightTertiary = Color(0xFF3D5A80)
 val DarkTertiary = Color(0xFFA8C0E0)
 val LightSurfaceContainer = Color(0xFFE7E2D8)
