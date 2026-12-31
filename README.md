@@ -38,6 +38,8 @@ The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The separate clien
 - `app/` — PinMover Android application
 - `locationclient/` — separate test client that reads GPS and fused location
 - `docs/PLAN.md` — approved steps, acceptance criteria, and decisions
+- `docs/DESIGN.md` — UI and design-QA spec
+- `docs/RELIABILITY.md` — foreground, background, and restore spec
 - `AGENTS.md` — rules and commands for later agents
 - `.github/workflows/ci.yml` — lint, unit tests, assemble, emulator tests
 

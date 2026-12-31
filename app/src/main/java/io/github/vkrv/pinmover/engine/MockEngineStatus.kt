@@ -37,5 +37,7 @@ sealed interface MockEngineEvent {
 
     data object MockAppRevoked : MockEngineEvent
 
+    data class FusedMockChanged(val fusedMockActive: Boolean) : MockEngineEvent
+
     data object Reset : MockEngineEvent
 }

@@ -39,38 +39,43 @@ class MockLocationEngine(
     fun pushOnce(coordinate: GeoCoordinate) {
         val sample = factory.sample(coordinate)
         testProviders.push { provider -> AndroidLocationMapper.toLocation(sample, provider) }
-        if (fusedMockActive) {
-            try {
-                fusedMock.push(AndroidLocationMapper.toLocation(sample, FUSED_PROVIDER_NAME))
-            } catch (error: Exception) {
-                Log.w(TAG, "Fused mock update failed", error)
-            }
-        }
+        pushFused(sample)
     }
 
     fun stop() {
-        if (fusedMockActive) {
-            fusedMock.stop()
-            fusedMockActive = false
-        } else if (fusedMock.isPlayServicesAvailable()) {
-            // Best-effort cleanup if a previous session left mock mode on.
+        // Disable fused mock mode whenever Play services is present, even if
+        // this process did not think fused mode was active.
+        if (fusedMock.isPlayServicesAvailable()) {
             fusedMock.stop()
         }
+        fusedMockActive = false
         testProviders.stop()
     }
 
-    private fun enableFusedMock(sample: MockLocationSample): Boolean {
+    private fun pushFused(sample: MockLocationSample) {
         if (!fusedMock.isPlayServicesAvailable()) {
-            return false
+            fusedMockActive = false
+            return
         }
-        return try {
-            fusedMock.start(AndroidLocationMapper.toLocation(sample, FUSED_PROVIDER_NAME))
-            true
+        val location = AndroidLocationMapper.toLocation(sample, FUSED_PROVIDER_NAME)
+        try {
+            if (fusedMockActive) {
+                fusedMock.push(location)
+            } else {
+                fusedMock.start(location)
+                fusedMockActive = true
+            }
+        } catch (error: SecurityException) {
+            throw error
         } catch (error: Exception) {
-            Log.w(TAG, "Fused mock mode unavailable", error)
-            fusedMock.stop()
-            false
+            Log.w(TAG, "Fused mock update failed; will retry on the next tick", error)
+            fusedMockActive = false
         }
+    }
+
+    private fun enableFusedMock(sample: MockLocationSample): Boolean {
+        pushFused(sample)
+        return fusedMockActive
     }
 
     companion object {

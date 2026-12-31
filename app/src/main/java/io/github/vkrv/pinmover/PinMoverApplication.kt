@@ -8,18 +8,14 @@ import io.github.vkrv.pinmover.engine.MockLocationEngine
 import io.github.vkrv.pinmover.engine.MockSessionStore
 
 /**
- * If the previous process died while mocking, leftover test providers can
- * keep feeding the last coordinate. On the next launch, remove them so the
- * real location returns. The user must start mocking again; step 8 owns
- * restore-after-death UX.
+ * On a cold start that is not already running a session, clear leftover test
+ * providers and fused mock mode so the real location returns. The user must
+ * start mocking again; step 8 owns restore-after-death UX.
  */
 class PinMoverApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         val session = MockSessionStore(this)
-        if (!session.wasActive()) {
-            return
-        }
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting
         ) {
@@ -27,7 +23,9 @@ class PinMoverApplication : Application() {
         }
         try {
             MockLocationEngine(this).stop()
-            Log.i(TAG, "Cleared leftover mock providers after process death")
+            if (session.wasActive()) {
+                Log.i(TAG, "Cleared leftover mock providers after process death")
+            }
         } catch (error: Exception) {
             Log.w(TAG, "Could not clear leftover mock providers", error)
         } finally {

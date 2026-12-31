@@ -45,4 +45,24 @@ class MockLocationFactoryTest {
         assertEquals(first.latitude, second.latitude, 0.0)
         assertEquals(first.longitude, second.longitude, 0.0)
     }
+
+    @Test
+    fun stalledOrBackwardClocksStillAdvanceTimestamps() {
+        var wall = 5_000L
+        var elapsed = 9_000L
+        val factory = MockLocationFactory(
+            wallClock = { wall },
+            elapsedRealtimeClock = { elapsed },
+        )
+        val first = factory.sample(GeoCoordinate(1.0, 2.0))
+        val stalled = factory.sample(GeoCoordinate(1.0, 2.0))
+        wall = 4_000L
+        elapsed = 8_000L
+        val backward = factory.sample(GeoCoordinate(1.0, 2.0))
+
+        assertTrue(stalled.timeMillis > first.timeMillis)
+        assertTrue(stalled.elapsedRealtimeNanos > first.elapsedRealtimeNanos)
+        assertTrue(backward.timeMillis > stalled.timeMillis)
+        assertTrue(backward.elapsedRealtimeNanos > stalled.elapsedRealtimeNanos)
+    }
 }

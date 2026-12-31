@@ -6,26 +6,26 @@ Official mechanisms only: Developer options mock location app, `LocationManager`
 
 ## 1. Baseline from step 2
 
-Open PR #2 (`cursor/location-engine-b10e`) is the engine this spec extends. Later steps must fit that engine rather than replace it.
+The step 2 engine is the engine this spec extends. Later steps must fit that engine rather than replace it.
 
-What PR #2 already does:
+What step 2 already does:
 
-- Feeds a fixed coordinate at 1 Hz to `gps` and `network` test providers, plus `fused` on API 31+, and to fused mock mode when Play services is present.
-- Builds each fix with current wall time and `elapsedRealtimeNanos`, accuracy 5 m, and the mock flag left visible.
-- Runs a `location` foreground service started only from the in-app Start action.
-- Uses `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, and `POST_NOTIFICATIONS`. No fine location, no background location, no `WAKE_LOCK`, no `INTERNET`.
-- On Stop, removes test providers and calls `setMockMode(false)`.
-- Returns `START_NOT_STICKY`. Process-death leftovers are explicitly deferred.
-- Keeps engine status in memory (`MockEngineStore`). A killed process forgets that a session was running.
+- Feeds a fixed coordinate at 1 Hz to `gps` and `network` test providers, plus `fused` on API 31+, and to fused mock mode when Play services is present. Each tick builds one sample and pushes it to every installed path.
+- Builds each fix with strictly increasing wall time and `elapsedRealtimeNanos`, accuracy 5 m, and the mock flag left visible.
+- Runs a `location` foreground service started only from the in-app Start action. The 1 Hz loop stays inside that service.
+- Uses `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, and `WAKE_LOCK`. No fine location, no background location, no `INTERNET`.
+- Holds one partial wake lock tagged `pinmover:mock-session` while a session is starting or running, with a 10-minute timeout renewed from the tick loop.
+- On Stop, disables fused mock mode whenever Play services is present, removes test providers, releases the wake lock, and clears the session record.
+- Returns `START_NOT_STICKY`. The next cold start clears leftover test providers and fused mock mode if a session was marked active. Mocking does not auto-restart.
+- Keeps live engine status in memory (`MockEngineStore`). A killed process forgets the in-memory running state, which is why launch cleanup exists.
 - Treats notification denial as non-blocking.
+- CI companion-client tests prove the mock in the foreground, after Home, with the screen off, and in forced Doze when the emulator accepts it.
 
-Gaps this spec closes in later steps, mostly step 8, with hooks earlier where a feature would otherwise ship unreliable:
+Gaps this spec closes in later steps, mostly step 8:
 
-- Screen-off and Doze can stall a 1 Hz `Handler` loop if the CPU sleeps. PR #2 has no wake lock.
-- `START_NOT_STICKY` plus in-memory status means a killed process can leave test providers or fused mock mode behind, which is the "stuck mock" failure users report in competing apps.
-- There is no persisted session, so the app cannot tell a crash from a clean stop.
-- Mid-session revoke, reboot, work profile, and OEM battery killers are unhandled.
-- CI proves a short mock on API 29 and API 36. It does not yet prove screen-off, Doze, or restore after process death.
+- There is no full persisted session record with `starting` / `running` / `stopping`, so a killed process cannot resume the user-started session.
+- Mid-session revoke UX, reboot messaging, work profile, and OEM battery killers are unhandled.
+- CI does not yet prove standby bucket, process-death resume-or-restore, permission revoke, or the 3-minute screen-off soak.
 
 ## 2. Reliability goals
 
@@ -117,11 +117,11 @@ Clients that read only GPS, only network, only platform fused, or only `FusedLoc
 
 ## 6. Wake lock policy
 
-PR #2 omitted `WAKE_LOCK`. A location foreground service keeps the process important, and it does not by itself keep the CPU running for a one-second mock loop after the screen turns off. Doze can ignore wake locks for apps that are not exempt, and it suspends network. Sources: [Doze and App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby).
+A location foreground service keeps the process important, and it does not by itself keep the CPU running for a one-second mock loop after the screen turns off. Doze can ignore wake locks for apps that are not exempt, and it suspends network. Sources: [Doze and App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby).
 
 Policy:
 
-- Add the normal permission `WAKE_LOCK` in the reliability step. It is not a runtime prompt.
+- `WAKE_LOCK` is a normal permission, not a runtime prompt. Step 2 adds it because the owner required screen-off and Doze proof on the engine PR.
 - While a session is `running` or `starting`, hold one partial wake lock tagged `pinmover:mock-session`.
 - Release it in every stop, failure, revoke, and `onDestroy` path.
 - Use a timeout as a safety net, for example 10 minutes, and renew it from the tick loop while the session remains running. A leaked lock must not last forever if the service dies uncleanly.
@@ -258,7 +258,7 @@ Add a permission only in the step that needs it.
 | `INTERNET` | 4, map and search | Tiles and Photon. Mocking still works without a network. |
 | `ACCESS_NETWORK_STATE` | 4, only if the map fallback needs it | Optional. Prefer a tile-failure callback over a new permission. |
 | `SYSTEM_ALERT_WINDOW` | 7, joystick | Overlay. Requested only when the user enables the joystick. Play treats overlay as special access; the listing must describe the joystick. Sources: [Special permissions](https://developer.android.com/training/permissions/requesting-special), [sensitive permissions](https://support.google.com/googleplay/android-developer/answer/16558241). |
-| `WAKE_LOCK` | 8, reliability | Partial wake lock during a running session. |
+| `WAKE_LOCK` | 2, location engine | Partial wake lock during a running session. Added with the engine so screen-off and Doze ticks keep running. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Not in v1 | Play-restricted. See section 7. |
 | `ACCESS_FINE_LOCATION` | Not planned | Coarse remains the minimum unless a later feature must read precise device location. |
 | `ACCESS_BACKGROUND_LOCATION` | Not planned | The session starts from the foreground and continues in the location foreground service. |

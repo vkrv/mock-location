@@ -21,18 +21,34 @@ class MockLocationFactory(
     private val elapsedRealtimeClock: ElapsedRealtimeClock,
     private val spec: MockFixSpec = MockFixSpec,
 ) {
-    fun sample(coordinate: GeoCoordinate): MockLocationSample =
-        MockLocationSample(
+    private var lastTimeMillis: Long? = null
+    private var lastElapsedRealtimeNanos: Long? = null
+
+    fun sample(coordinate: GeoCoordinate): MockLocationSample {
+        val timeMillis = strictlyIncreasing(wallClock.nowMillis(), lastTimeMillis)
+        val elapsedRealtimeNanos = strictlyIncreasing(
+            elapsedRealtimeClock.elapsedRealtimeNanos(),
+            lastElapsedRealtimeNanos,
+        )
+        lastTimeMillis = timeMillis
+        lastElapsedRealtimeNanos = elapsedRealtimeNanos
+        return MockLocationSample(
             latitude = coordinate.latitude,
             longitude = coordinate.longitude,
             accuracyMeters = spec.ACCURACY_METERS,
             altitudeMeters = spec.ALTITUDE_METERS,
             bearingDegrees = spec.BEARING_DEGREES,
             speedMps = spec.SPEED_MPS,
-            timeMillis = wallClock.nowMillis(),
-            elapsedRealtimeNanos = elapsedRealtimeClock.elapsedRealtimeNanos(),
+            timeMillis = timeMillis,
+            elapsedRealtimeNanos = elapsedRealtimeNanos,
             verticalAccuracyMeters = spec.VERTICAL_ACCURACY_METERS,
             speedAccuracyMps = spec.SPEED_ACCURACY_MPS,
             bearingAccuracyDegrees = spec.BEARING_ACCURACY_DEGREES,
         )
+    }
+
+    private fun strictlyIncreasing(now: Long, previous: Long?): Long {
+        if (previous == null || now > previous) return now
+        return previous + 1L
+    }
 }

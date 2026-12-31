@@ -82,6 +82,21 @@ class MockEngineStateMachineTest {
     }
 
     @Test
+    fun fusedFailureWhileRunningMarksDegradedWithoutStopping() {
+        val machine = MockEngineStateMachine(
+            MockEngineStatus.Running(paris, fusedMockActive = true),
+        )
+        assertEquals(
+            MockEngineStatus.Running(paris, fusedMockActive = false),
+            machine.onEvent(MockEngineEvent.FusedMockChanged(fusedMockActive = false)),
+        )
+        assertEquals(
+            MockEngineStatus.Running(paris, fusedMockActive = true),
+            machine.onEvent(MockEngineEvent.FusedMockChanged(fusedMockActive = true)),
+        )
+    }
+
+    @Test
     fun genericStartFailureIsRecorded() {
         val machine = MockEngineStateMachine()
         machine.onEvent(MockEngineEvent.StartRequested(paris))

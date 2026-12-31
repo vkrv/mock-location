@@ -1,5 +1,6 @@
 package io.github.vkrv.pinmover.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -50,6 +51,9 @@ class MockLocationService : Service() {
             val activeEngine = engine ?: return
             try {
                 activeEngine.pushOnce(current)
+                MockEngineStore.onEvent(
+                    MockEngineEvent.FusedMockChanged(fusedMockActive = activeEngine.fusedMockActive),
+                )
             } catch (error: SecurityException) {
                 handleSecurityFailure()
                 return
@@ -60,9 +64,10 @@ class MockLocationService : Service() {
                 stopForegroundAndSelf()
                 return
             }
+            renewWakeLock()
             lastEmitElapsedMs = SystemClock.elapsedRealtime()
             val delay = schedule.delayUntilNextMs(lastEmitElapsedMs, SystemClock.elapsedRealtime())
-            worker.postDelayed(this, if (delay == 0L) schedule.intervalMs else delay)
+            worker.postDelayed(this, delay)
         }
     }
 
@@ -126,7 +131,7 @@ class MockLocationService : Service() {
         }
         coordinate = target
         sessionStore.markActive(target)
-        acquireWakeLock()
+        renewWakeLock()
         worker.post {
             try {
                 val started = MockLocationEngine(this).also { engine = it }
@@ -170,9 +175,19 @@ class MockLocationService : Service() {
         stopForegroundAndSelf()
     }
 
+    @SuppressLint("NewApi")
+    override fun onTimeout(startId: Int) {
+        stopMocking()
+    }
+
+    @SuppressLint("NewApi")
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopMocking()
+    }
+
     private fun cleanupEngine() {
         try {
-            engine?.stop()
+            (engine ?: MockLocationEngine(this)).stop()
         } catch (_: Exception) {
             // Restore as much provider state as the current mock-app grant allows.
         }
@@ -183,13 +198,14 @@ class MockLocationService : Service() {
         releaseWakeLock()
     }
 
-    private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val powerManager = getSystemService(PowerManager::class.java)
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
-            setReferenceCounted(false)
-            acquire()
-        }
+    private fun renewWakeLock() {
+        val lock = wakeLock ?: getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            .also {
+                it.setReferenceCounted(false)
+                wakeLock = it
+            }
+        lock.acquire(WAKE_LOCK_TIMEOUT_MS)
     }
 
     private fun releaseWakeLock() {
@@ -268,7 +284,8 @@ class MockLocationService : Service() {
         const val EXTRA_LONGITUDE = "longitude"
         private const val CHANNEL_ID = "pinmover_mock_location"
         private const val NOTIFICATION_ID = 1001
-        private const val WAKE_LOCK_TAG = "pinmover:mock-engine"
+        private const val WAKE_LOCK_TAG = "pinmover:mock-session"
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
 
         fun start(context: Context, coordinate: GeoCoordinate) {
             val intent = Intent(context, MockLocationService::class.java)

@@ -62,6 +62,10 @@ class MockEngineStateMachine(
                     -> MockEngineStatus.BlockedNotMockApp
                     else -> current
                 }
+                is MockEngineEvent.FusedMockChanged -> when (current) {
+                    is MockEngineStatus.Running -> current.copy(fusedMockActive = event.fusedMockActive)
+                    else -> current
+                }
                 MockEngineEvent.Reset -> when (current) {
                     MockEngineStatus.BlockedNotMockApp,
                     is MockEngineStatus.Failed,

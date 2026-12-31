@@ -140,6 +140,7 @@ class MockLocationClientTest {
             )
             assertTrue("GPS fix lost the mock flag during $phase", isMockFix(fix))
         }
+        assertTimestampsAdvance(gpsWindow, phase, "GPS")
         if (playServicesAvailable()) {
             assertTrue("No fused updates arrived during $phase", fusedWindow.isNotEmpty())
             fusedWindow.forEach { fix ->
@@ -148,9 +149,25 @@ class MockLocationClientTest {
                     matches(fix, MOCK_LAT, MOCK_LON),
                 )
             }
+            assertTimestampsAdvance(fusedWindow, phase, "Fused")
         } else {
             Log.i(TAG, "Skipping fused $phase assertion: ${playServicesSkipReason()}")
         }
+    }
+
+    private fun assertTimestampsAdvance(fixes: List<Location>, phase: String, label: String) {
+        assertTrue("$label produced fewer than two fixes during $phase", fixes.size >= 2)
+        val first = fixes.first()
+        val last = fixes.last()
+        assertTrue(
+            "$label wall time did not advance during $phase: ${first.time} -> ${last.time}",
+            last.time > first.time,
+        )
+        assertTrue(
+            "$label elapsed realtime did not advance during $phase: " +
+                "${first.elapsedRealtimeNanos} -> ${last.elapsedRealtimeNanos}",
+            last.elapsedRealtimeNanos > first.elapsedRealtimeNanos,
+        )
     }
 
     private fun assertFusedMockIfPlayServicesPresent() {
@@ -474,8 +491,8 @@ class MockLocationClientTest {
         private const val UI_TIMEOUT_MS = 15_000L
         private const val HOLD_WINDOW_MS = 8_000L
         private const val BACKGROUND_HOLD_MS = 45_000L
-        private const val SCREEN_OFF_HOLD_MS = 45_000L
-        private const val DOZE_HOLD_MS = 30_000L
+        private const val SCREEN_OFF_HOLD_MS = 60_000L
+        private const val DOZE_HOLD_MS = 60_000L
         private val BOUNDS = Regex("""\[(\d+),(\d+)\]\[(\d+),(\d+)\]""")
     }
 }
