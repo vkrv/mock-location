@@ -77,7 +77,7 @@ jobs:
     name: Instrumented tests API ${{ matrix.api-level }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -142,4 +142,12 @@ jobs:
         with:
           name: design-qa-api-${{ matrix.api-level }}
           path: screenshots-api-${{ matrix.api-level }}/*.png
+          if-no-files-found: error
+
+      - name: Upload compact-width design-QA screenshots
+        if: always() && matrix.api-level == '36'
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-qa-compact-api-36
+          path: screenshots-compact-api-36/*.png
           if-no-files-found: error

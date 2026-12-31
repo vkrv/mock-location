@@ -12,6 +12,7 @@ import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.map.MapPreferences
 import io.github.vkrv.pinmover.service.MockLocationService
 import io.github.vkrv.pinmover.setup.SetupPreferences
+import kotlinx.coroutines.runBlocking
 
 object DeviceSetup {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -81,6 +82,8 @@ object DeviceSetup {
         grantNotificationPermission()
         SetupPreferences(context).markFlowFinished()
         MapPreferences(context).clear()
+        val places = PinMoverApplication.repository(context)
+        runBlocking { places.clearAll() }
     }
 
     fun restoreDefaults() {

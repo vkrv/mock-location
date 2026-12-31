@@ -228,6 +228,14 @@ while time.time() < deadline:
 time.sleep(2)
 shot("map-idle", wait=0.2)
 
+ui.tap(tag="pinmover_nav_places")
+ui.wait_for(tag="pinmover_places")
+shot("places-empty")
+ui.tap(tag="pinmover_places_tab_history")
+shot("places-empty-history")
+ui.tap(tag="pinmover_nav_map")
+ui.wait_for(tag="pinmover_search")
+
 ui.tap(tag="pinmover_enter_coordinates")
 ui.wait_for(tag="pinmover_latitude")
 shot("coordinate-entry")
@@ -264,7 +272,35 @@ while time.time() < deadline:
 else:
     raise SystemExit("Engine did not reach the running state before screenshot")
 shot("map-running")
+shot("map-running-status")
 ui.tap(tag="pinmover_stop")
+
+ui.tap(tag="pinmover_nav_map")
+ui.wait_for(tag="pinmover_start")
+ui.tap(tag="pinmover_favorite")
+ui.tap(tag="pinmover_start")
+deadline = time.time() + 20
+while time.time() < deadline:
+    texts = " ".join(node.attrib.get("text", "") for node in ui.dump_ui().iter("node"))
+    if "Mock location on" in texts or "Mocking" in texts:
+        break
+    time.sleep(0.4)
+ui.tap(tag="pinmover_stop")
+ui.tap(tag="pinmover_nav_places")
+ui.wait_for(tag="pinmover_place_row")
+shot("places-populated")
+ui.tap(tag="pinmover_place_overflow")
+ui.wait_for(tag="pinmover_place_rename")
+ui.tap(tag="pinmover_place_rename")
+ui.wait_for(tag="pinmover_places_rename_dialog")
+shot("places-rename-dialog")
+ui.tap(text="Cancel")
+ui.tap(tag="pinmover_place_overflow")
+ui.wait_for(tag="pinmover_place_delete")
+ui.tap(tag="pinmover_place_delete")
+ui.wait_for(text="Undo")
+shot("places-delete-undo")
+ui.tap(text="Undo")
 
 ui.tap(tag="pinmover_nav_settings")
 ui.wait_for(tag="pinmover_licenses")
@@ -306,6 +342,9 @@ PY
   fi
   assert_theme_pixels "$OUT_DIR/setup-welcome-${variant}.png" "$theme"
   assert_theme_pixels "$OUT_DIR/map-idle-${variant}.png" "$theme"
+  if [ "$variant" = "dark" ]; then
+    assert_theme_pixels "$OUT_DIR/map-idle-dark.png" "dark"
+  fi
 }
 
 ./gradlew --no-daemon :app:installDebug
@@ -324,6 +363,61 @@ done
 set_theme light
 set_font 1.0
 prepare_ready
+
+if [ "$API_LEVEL" -ge 36 ]; then
+  adb shell wm size 1080x2400
+  adb shell wm density 420
+  sleep 2
+  COMPACT_DIR="screenshots-compact-api-${API_LEVEL}"
+  mkdir -p "$COMPACT_DIR"
+  python3 - "$COMPACT_DIR" "$DRIVER" <<'PY'
+import importlib.util
+import sys
+import time
+
+out_dir, driver_path = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+def shot(name, wait=0.8):
+    time.sleep(wait)
+    ui.screenshot(f"{out_dir}/{name}-compact.png")
+
+ui.force_stop()
+ui.launch(night_mode="no")
+ui.wait_for(tag="pinmover_search")
+ui.wait_for(tag="pinmover_nav_bar")
+if ui.exists(tag="pinmover_nav_rail"):
+    raise SystemExit("Compact phone layout showed the navigation rail")
+time.sleep(2)
+shot("map-idle")
+ui.tap(tag="pinmover_nav_places")
+ui.wait_for(tag="pinmover_places")
+shot("places-empty")
+ui.tap(tag="pinmover_nav_map")
+ui.wait_for(tag="pinmover_enter_coordinates")
+ui.tap(tag="pinmover_enter_coordinates")
+ui.wait_for(tag="pinmover_latitude")
+ui.type_into("pinmover_latitude", "48.8584")
+ui.type_into("pinmover_longitude", "2.2945")
+ui.tap(tag="pinmover_confirm_coordinates")
+ui.wait_for(tag="pinmover_start")
+ui.tap(tag="pinmover_start")
+deadline = time.time() + 20
+while time.time() < deadline:
+    texts = " ".join(node.attrib.get("text", "") for node in ui.dump_ui().iter("node"))
+    if "Mock location on" in texts or "Mocking" in texts:
+        break
+    time.sleep(0.4)
+else:
+    raise SystemExit("Engine did not reach the running state before compact screenshot")
+shot("map-running")
+ui.tap(tag="pinmover_stop")
+PY
+  adb shell wm size reset || true
+  adb shell wm density reset || true
+fi
 
 cp "$OUT_DIR/map-running-light.png" "screenshot-api-${API_LEVEL}.png"
 echo "Wrote design-QA screenshots in $OUT_DIR"

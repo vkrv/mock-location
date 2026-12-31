@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -30,6 +32,7 @@ import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 
+
 @Composable
 fun SelectedPinSheet(
     pin: GeoCoordinate?,
@@ -43,6 +46,8 @@ fun SelectedPinSheet(
     onEnterCoordinates: () -> Unit,
     onConfirmMove: () -> Unit,
     onCancelMove: () -> Unit,
+    favorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = PinMoverThemeTokens.spacing
@@ -68,6 +73,15 @@ fun SelectedPinSheet(
                 .padding(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
+            if (engineStatus is MockEngineStatus.Running) {
+                SessionStatusChip(
+                    text = stringResource(
+                        R.string.status_chip_running_at,
+                        CoordinateFormatter.formatPair(engineStatus.coordinate),
+                    ),
+                    contentDescription = stringResource(R.string.status_chip_running),
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -145,6 +159,18 @@ fun SelectedPinSheet(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.enter_coordinates))
+                }
+                FilledTonalIconButton(
+                    onClick = onToggleFavorite,
+                    enabled = pin != null,
+                    modifier = Modifier.testTag(PinMoverTestTags.FAVORITE),
+                ) {
+                    Icon(
+                        imageVector = if (favorite) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkAdd,
+                        contentDescription = stringResource(
+                            if (favorite) R.string.places_unfavorite else R.string.places_favorite,
+                        ),
+                    )
                 }
             }
             when {

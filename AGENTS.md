@@ -39,7 +39,7 @@ GitHub Actions runs on every pull request and on pushes to `main`:
 1. `lintDebug`, `testDebugUnitTest`, `assembleDebug`
 2. Instrumented tests on Google APIs emulators, API 29 and API 36, including the separate `:locationclient` mock-location proof
 
-Artifacts: debug APK, location-client APK, unit/lint reports, instrumented reports, emulator screenshots of the running map session, and design-QA captures of setup, map, search, coordinates, licenses, and tile-failure fallback in light, dark, and font scale 2.0.
+Artifacts: debug APK, location-client APK, unit/lint reports, instrumented reports, emulator screenshots of the running map session, and design-QA captures of setup, map, search, coordinates, Places, licenses, and tile-failure fallback in light, dark, and font scale 2.0, plus a compact-width API 36 set.
 
 ## Testing notes
 
