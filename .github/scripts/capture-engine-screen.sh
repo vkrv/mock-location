@@ -103,6 +103,7 @@ while time.time() < deadline:
     if "Mocking" in texts:
         print("Engine is running")
         sys.exit(0)
+    subprocess.check_call(["adb", "shell", "input", "swipe", "540", "1400", "540", "500", "200"])
     time.sleep(0.5)
 
 raise SystemExit("Engine did not reach the running state before screenshot")

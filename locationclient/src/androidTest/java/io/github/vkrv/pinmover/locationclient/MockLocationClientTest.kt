@@ -151,12 +151,13 @@ class MockLocationClientTest {
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
         assertTrue(
             "PinMover UI did not appear",
-            device.wait(Until.hasObject(By.res(PINMOVER_PACKAGE, "pinmover_start")), UI_TIMEOUT_MS) ||
-                device.wait(Until.hasObject(By.res("pinmover_start")), UI_TIMEOUT_MS),
+            waitForPinMoverControl("pinmover_start") ||
+                device.wait(Until.hasObject(By.text("Start")), UI_TIMEOUT_MS),
         )
         setCoordinateField("pinmover_latitude", MOCK_LAT_TEXT)
         setCoordinateField("pinmover_longitude", MOCK_LON_TEXT)
         val start = findPinMoverObject("pinmover_start")
+            ?: device.findObject(By.text("Start"))
         assertNotNull("Start button missing", start)
         start!!.click()
         val running = device.wait(Until.hasObject(By.textContains("Mocking")), UI_TIMEOUT_MS)
@@ -174,7 +175,9 @@ class MockLocationClientTest {
 
     private fun stopPinMoverFromUi() {
         bringPinMoverToFront()
+        waitForPinMoverControl("pinmover_stop")
         val stop = findPinMoverObject("pinmover_stop")
+            ?: device.findObject(By.text("Stop"))
         assertNotNull("Stop button missing", stop)
         stop!!.click()
         assertTrue(
@@ -204,6 +207,24 @@ class MockLocationClientTest {
         field!!.click()
         field.clear()
         field.text = value
+    }
+
+    private fun waitForPinMoverControl(tag: String): Boolean {
+        if (device.wait(Until.hasObject(By.res(PINMOVER_PACKAGE, tag)), 3_000) ||
+            device.wait(Until.hasObject(By.res(tag)), 1_000)
+        ) {
+            return true
+        }
+        device.swipe(
+            device.displayWidth / 2,
+            (device.displayHeight * 0.75).toInt(),
+            device.displayWidth / 2,
+            (device.displayHeight * 0.25).toInt(),
+            20,
+        )
+        return device.wait(Until.hasObject(By.res(PINMOVER_PACKAGE, tag)), 3_000) ||
+            device.wait(Until.hasObject(By.res(tag)), 1_000) ||
+            device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), 1_000)
     }
 
     private fun findPinMoverObject(tag: String) =

@@ -195,6 +195,21 @@ fun PinMoverApp() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.status_heading),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = statusText(engineStatus),
+                        modifier = Modifier.testTag(PinMoverTestTags.STATUS),
+                    )
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
@@ -255,21 +270,6 @@ fun PinMoverApp() {
                             modifier = Modifier.testTag(PinMoverTestTags.RESULT),
                         )
                     }
-                }
-            }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.status_heading),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = statusText(engineStatus),
-                        modifier = Modifier.testTag(PinMoverTestTags.STATUS),
-                    )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
