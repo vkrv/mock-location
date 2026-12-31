@@ -78,7 +78,18 @@ def type_into(tag, value):
     for _ in range(16):
         subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_DEL"])
     subprocess.check_call(["adb", "shell", "input", "text", value])
-    subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
+    # Leave the IME up. BACK and Escape dismiss the coordinate sheet on API 29.
+    time.sleep(0.3)
+
+
+def hide_ime():
+    dump = subprocess.check_output(["adb", "shell", "dumpsys", "input_method"], text=True)
+    if "mInputShown=true" not in dump:
+        return
+    # BACK hides the IME first. A second BACK would leave search, so tap the
+    # app bar instead of sending another key. y=120 hits the search field and
+    # leaves the keyboard up.
+    subprocess.check_call(["adb", "shell", "input", "tap", "220", "72"])
     time.sleep(0.3)
 
 
@@ -91,13 +102,16 @@ def screenshot(path):
     print(f"Wrote {path}")
 
 
-def launch(night_mode=None):
+def launch(night_mode=None, extras=None):
     command = [
         "adb", "shell", "am", "start", "-W", "-n",
         "io.github.vkrv.pinmover/.MainActivity",
     ]
     if night_mode in ("yes", "no"):
         command.extend(["--es", "pinmover_night_mode", night_mode])
+    if extras:
+        for key, value in extras.items():
+            command.extend(["--es", key, value])
     subprocess.check_call(command)
     time.sleep(1.2)
     dismiss_location_off_warning()

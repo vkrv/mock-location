@@ -6,6 +6,7 @@ import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.MockLocationEngine
 import io.github.vkrv.pinmover.engine.MockSessionStore
+import io.github.vkrv.pinmover.map.MapHttp
 
 /**
  * On a cold start that is not already running a session, clear leftover test
@@ -15,6 +16,7 @@ import io.github.vkrv.pinmover.engine.MockSessionStore
 class PinMoverApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        MapHttp.install(this)
         val session = MockSessionStore(this)
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting

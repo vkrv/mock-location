@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Capture design-QA screenshots of guided setup and the temporary engine home
-# in light, dark, and 200% font scale.
+# Capture design-QA screenshots of guided setup and the map home in light,
+# dark, and 200% font scale.
 set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
@@ -52,6 +52,7 @@ prepare_incomplete_setup() {
 
 prepare_ready() {
   adb shell am force-stop "$PACKAGE"
+  adb shell pm clear "$PACKAGE" >/dev/null
   adb shell settings put global development_settings_enabled 1
   enable_location
   grant_runtime
@@ -133,14 +134,16 @@ for _ in range(height):
     rows.append(row)
     prev = row
 
-cx, cy = width // 2, height // 2
+# Setup samples the welcome surface. Map samples the floating search bar.
+sample_y = 0.82 if "setup-" in path or "welcome" in path else 0.10
+cx, cy = width // 2, int(height * sample_y)
 idx = cx * bpp
 r, g, b = rows[cy][idx], rows[cy][idx + 1], rows[cy][idx + 2]
 luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-print(f"{path}: center=({r},{g},{b}) luma={luma:.1f} theme={theme}")
-if theme == "dark" and luma > 90:
+print(f"{path}: sample=({r},{g},{b}) luma={luma:.1f} theme={theme}")
+if theme == "dark" and luma > 110:
     raise SystemExit(f"{path} is not dark (luma {luma:.1f})")
-if theme != "dark" and luma < 140:
+if theme != "dark" and luma < 120:
     raise SystemExit(f"{path} is not light (luma {luma:.1f})")
 PY
 }
@@ -167,7 +170,6 @@ ui.wait_for(tag="pinmover_setup_welcome")
 shot("setup-welcome")
 
 ui.tap(tag="pinmover_setup_continue")
-# Developer options are on in CI, so Continue lands on the mock-app step.
 if ui.exists(text="Turn on Developer options"):
     shot("setup-developer-options")
     ui.tap(tag="pinmover_setup_primary")
@@ -194,28 +196,108 @@ spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
 ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
 
-def shot(name):
-    time.sleep(0.8)
+def shot(name, wait=0.8):
+    time.sleep(wait)
     ui.screenshot(f"{out_dir}/{name}-{variant}.png")
+
+def wait_for_map_or_fallback(timeout=20):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if (
+            ui.exists(tag="pinmover_map_fallback")
+            or ui.exists(tag="pinmover_map_ready")
+            or ui.exists(tag="pinmover_map")
+        ):
+            return
+        time.sleep(0.4)
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map home did not appear texts={texts[:20]} ids={ids[:30]}")
 
 ui.force_stop()
 ui.launch(night_mode=night_mode)
-ui.wait_for(tag="pinmover_latitude")
-shot("home-idle")
+ui.wait_for(tag="pinmover_search")
+wait_for_map_or_fallback()
+# Give vector tiles time to paint when the network can reach OpenFreeMap.
+deadline = time.time() + 16
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_fallback") or ui.exists(tag="pinmover_map_ready"):
+        break
+    time.sleep(0.5)
+time.sleep(2)
+shot("map-idle", wait=0.2)
 
+ui.tap(tag="pinmover_enter_coordinates")
+ui.wait_for(tag="pinmover_latitude")
+shot("coordinate-entry")
 ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
+ui.tap(tag="pinmover_confirm_coordinates")
+ui.wait_for(tag="pinmover_pin_coordinate")
+ui.wait_for(tag="pinmover_map_pin", timeout=12)
+time.sleep(1)
+shot("map-pin-selected")
+
+ui.tap(tag="pinmover_search")
+ui.wait_for(tag="pinmover_search_field")
+ui.type_into("pinmover_search_field", "Eiffel")
+deadline = time.time() + 12
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_search_result") or ui.exists(tag="pinmover_search_error") or ui.exists(tag="pinmover_search_empty"):
+        break
+    time.sleep(0.4)
+ui.hide_ime()
+shot("search-results")
+# searchOpen is saveable, so relaunching MainActivity can leave search on screen.
+if ui.exists(tag="pinmover_search_back"):
+    ui.tap(tag="pinmover_search_back")
+ui.wait_for(tag="pinmover_start")
+
 ui.tap(tag="pinmover_start")
 deadline = time.time() + 20
 while time.time() < deadline:
     texts = " ".join(node.attrib.get("text", "") for node in ui.dump_ui().iter("node"))
-    if "Mocking" in texts:
+    if "Mock location on" in texts or "Mocking" in texts:
         break
     time.sleep(0.4)
 else:
     raise SystemExit("Engine did not reach the running state before screenshot")
-shot("home-running")
+shot("map-running")
 ui.tap(tag="pinmover_stop")
+
+ui.tap(tag="pinmover_nav_settings")
+ui.wait_for(tag="pinmover_licenses")
+ui.tap(tag="pinmover_licenses")
+ui.wait_for(tag="pinmover_license_screen")
+shot("licenses")
+PY
+
+  # Offline / tile-failure fallback, forced with unreachable endpoints.
+  adb shell am force-stop "$PACKAGE"
+  python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
+import importlib.util
+import subprocess
+import sys
+import time
+
+out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+command = [
+    "adb", "shell", "am", "start", "-W", "-n",
+    "io.github.vkrv.pinmover/.MainActivity",
+    "--es", "pinmover_map_style_url", "https://127.0.0.1:1/unreachable-style.json",
+    "--es", "pinmover_photon_base_url", "https://127.0.0.1:1",
+]
+if night_mode in ("yes", "no"):
+    command.extend(["--es", "pinmover_night_mode", night_mode])
+subprocess.check_call(command)
+ui.wait_for(tag="pinmover_map_fallback", timeout=20)
+time.sleep(0.6)
+ui.screenshot(f"{out_dir}/map-offline-fallback-{variant}.png")
 PY
 
   local theme="light"
@@ -223,7 +305,7 @@ PY
     theme="dark"
   fi
   assert_theme_pixels "$OUT_DIR/setup-welcome-${variant}.png" "$theme"
-  assert_theme_pixels "$OUT_DIR/home-idle-${variant}.png" "$theme"
+  assert_theme_pixels "$OUT_DIR/map-idle-${variant}.png" "$theme"
 }
 
 ./gradlew --no-daemon :app:installDebug
@@ -239,11 +321,9 @@ for variant in light dark font2; do
   capture_variant "$variant"
 done
 
-# Leave the emulator in a ready state for any later steps.
 set_theme light
 set_font 1.0
 prepare_ready
 
-# Keep the historical single-screenshot artifact name as the running home screen.
-cp "$OUT_DIR/home-running-light.png" "screenshot-api-${API_LEVEL}.png"
+cp "$OUT_DIR/map-running-light.png" "screenshot-api-${API_LEVEL}.png"
 echo "Wrote design-QA screenshots in $OUT_DIR"

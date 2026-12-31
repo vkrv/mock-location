@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 3 of [docs/PLAN.md](docs/PLAN.md) adds guided setup and the PinMover visual system. The app checks Developer options, mock-location app selection, coarse location, device location, and notifications, then opens the matching Settings screen. The step 2 engine still starts a fixed mock after setup is ready.
+Step 4 of [docs/PLAN.md](docs/PLAN.md) replaces the temporary coordinate home with a MapLibre map, Photon search, and coordinate entry. Mocking still uses the step 2 engine and does not depend on map tiles or search.
 
 ## Requirements
 

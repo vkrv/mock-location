@@ -117,6 +117,9 @@ class MockLocationService : Service() {
 
     private fun startMocking(target: GeoCoordinate) {
         if (MockEngineStore.current() is MockEngineStatus.Running) {
+            coordinate = target
+            sessionStore.markActive(target)
+            startInForeground(target)
             return
         }
         MockEngineStore.onEvent(MockEngineEvent.StartRequested(target))

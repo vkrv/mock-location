@@ -37,6 +37,8 @@
     <!-- Held only while the mock foreground service is running, so 1 Hz
          updates continue with the screen off and in Doze. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Map tiles and Photon search. Mocking still works without a network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".PinMoverApplication"
