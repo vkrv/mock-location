@@ -61,9 +61,7 @@ fun MapSearchBar(
                 text = placeholder,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(start = spacing.sm)
-                    .testTag(PinMoverTestTags.TITLE),
+                modifier = Modifier.padding(start = spacing.sm),
             )
         }
     }

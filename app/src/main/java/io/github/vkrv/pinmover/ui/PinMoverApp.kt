@@ -60,7 +60,6 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     var gate by rememberSaveable { mutableStateOf(initialGate(preferences, evaluation).name) }
     var setupStep by rememberSaveable { mutableStateOf(initialStep(preferences, evaluation).name) }
     var intentFailed by rememberSaveable { mutableStateOf(false) }
-    var mockAppRevoked by rememberSaveable { mutableStateOf(false) }
     var destination by rememberSaveable { mutableStateOf(HomeDestination.Map.name) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
     var pendingStartLat by rememberSaveable { mutableStateOf<Double?>(null) }
@@ -69,15 +68,8 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     val engineStatus by MockEngineStore.status.collectAsStateWithLifecycle()
 
     fun refreshSetup() {
-        val previousMockSelected = facts.mockLocationAppSelected
         facts = checker.snapshot(activity)
         evaluation = SetupEvaluator.evaluate(facts)
-        if (previousMockSelected && !facts.mockLocationAppSelected) {
-            mockAppRevoked = true
-        }
-        if (facts.mockLocationAppSelected) {
-            mockAppRevoked = false
-        }
         intentFailed = false
         val currentStep = SetupStep.valueOf(setupStep)
         if (gate == AppGate.Setup.name &&
@@ -108,7 +100,6 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
 
     LaunchedEffect(engineStatus) {
         if (engineStatus is MockEngineStatus.BlockedNotMockApp) {
-            mockAppRevoked = true
             refreshSetup()
         }
     }
@@ -241,8 +232,6 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                         darkTheme = darkTheme,
                         engineStatus = engineStatus,
                         evaluation = evaluation,
-                        mockAppRevoked = mockAppRevoked ||
-                            engineStatus is MockEngineStatus.BlockedNotMockApp,
                         onStart = { coordinate ->
                             if (!evaluation.ready) {
                                 openSetup(evaluation.firstIncompleteStep)

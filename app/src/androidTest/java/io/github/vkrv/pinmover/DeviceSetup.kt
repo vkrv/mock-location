@@ -7,7 +7,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import io.github.vkrv.pinmover.engine.MockEngineStatus
+import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.map.MapPreferences
+import io.github.vkrv.pinmover.service.MockLocationService
 import io.github.vkrv.pinmover.setup.SetupPreferences
 
 object DeviceSetup {
@@ -70,6 +73,7 @@ object DeviceSetup {
     }
 
     fun makeReady() {
+        stopMockSession()
         enableDeveloperOptions()
         enableLocation()
         allowMockApp()
@@ -80,11 +84,32 @@ object DeviceSetup {
     }
 
     fun restoreDefaults() {
+        stopMockSession()
         enableDeveloperOptions()
         enableLocation()
         allowMockApp()
         grantLocationPermission()
         grantNotificationPermission()
+    }
+
+    fun stopMockSession() {
+        MockLocationService.stop(context)
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val status = MockEngineStore.current()
+            if (status is MockEngineStatus.Idle ||
+                status is MockEngineStatus.Failed ||
+                status is MockEngineStatus.BlockedNotMockApp
+            ) {
+                return
+            }
+            SystemClock.sleep(100)
+        }
+    }
+
+    fun hideKeyboard() {
+        shell("input keyevent KEYCODE_ESCAPE")
+        SystemClock.sleep(200)
     }
 
     /**

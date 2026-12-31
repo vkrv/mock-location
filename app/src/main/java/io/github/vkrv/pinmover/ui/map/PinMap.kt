@@ -104,7 +104,16 @@ fun PinMap(
             currentTilesFailed()
         }
         mapView.addOnDidFailLoadingMapListener(failListener)
-        onDispose { mapView.removeOnDidFailLoadingMapListener(failListener) }
+        val renderedListener = MapView.OnDidFinishRenderingMapListener { fully ->
+            if (fully) {
+                currentTilesReady()
+            }
+        }
+        mapView.addOnDidFinishRenderingMapListener(renderedListener)
+        onDispose {
+            mapView.removeOnDidFailLoadingMapListener(failListener)
+            mapView.removeOnDidFinishRenderingMapListener(renderedListener)
+        }
     }
 
     AndroidView(
@@ -137,7 +146,6 @@ fun PinMap(
         styleReady = false
         map.setStyle(Style.Builder().fromUri(styleUrl)) {
             styleReady = true
-            currentTilesReady()
             map.uiSettings.isAttributionEnabled = true
         }
     }

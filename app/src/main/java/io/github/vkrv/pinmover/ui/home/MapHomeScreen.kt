@@ -68,7 +68,6 @@ fun MapHomeScreen(
     darkTheme: Boolean,
     engineStatus: MockEngineStatus,
     evaluation: SetupEvaluation,
-    mockAppRevoked: Boolean,
     onStart: (GeoCoordinate) -> Unit,
     onStop: () -> Unit,
     onFinishSetup: () -> Unit,
@@ -247,7 +246,7 @@ fun MapHomeScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = spacing.md),
         ) {
@@ -257,7 +256,7 @@ fun MapHomeScreen(
             )
             evaluation.primaryBlockingIssue?.let { issue ->
                 ReadinessBanner(
-                    message = bannerMessage(issue, mockAppRevoked),
+                    message = bannerMessage(issue, engineStatus),
                     actionLabel = bannerAction(issue),
                     onAction = { onFixIssue(issue) },
                     modifier = Modifier.padding(top = spacing.sm),
@@ -375,11 +374,11 @@ fun MapHomeScreen(
 }
 
 @Composable
-private fun bannerMessage(issue: SetupIssue, mockAppRevoked: Boolean): String = when (issue) {
+private fun bannerMessage(issue: SetupIssue, engineStatus: MockEngineStatus): String = when (issue) {
     SetupIssue.DeveloperOptionsUnavailable -> stringResource(R.string.banner_developer_unavailable)
     SetupIssue.DeveloperOptionsOff -> stringResource(R.string.banner_developer_off)
     SetupIssue.MockMarkerMissing -> stringResource(R.string.setup_mock_missing_marker)
-    SetupIssue.MockAppNotSelected -> if (mockAppRevoked) {
+    SetupIssue.MockAppNotSelected -> if (engineStatus is MockEngineStatus.BlockedNotMockApp) {
         stringResource(R.string.banner_mock_revoked)
     } else {
         stringResource(R.string.banner_mock_app)

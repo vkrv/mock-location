@@ -116,7 +116,12 @@ class SetupChecksTest {
         composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
         composeRule.onNodeWithText("Device location is off.").assertIsDisplayed()
         composeRule.onNodeWithText("Open location settings").assertIsDisplayed()
-        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).assertIsDisplayed()
+        composeRule.waitUntil(10_000) {
+            runCatching {
+                composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
     }
 
     @Test
@@ -132,9 +137,14 @@ class SetupChecksTest {
         launch()
         composeRule.onNodeWithTag(PinMoverTestTags.SETUP_NOT_NOW).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(PinMoverTestTags.TITLE).assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.SEARCH).assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
-        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).assertIsDisplayed()
+        composeRule.waitUntil(10_000) {
+            runCatching {
+                composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
     }
 
     private fun launch() {

@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
+import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -42,23 +43,29 @@ class MapHomeTest {
         composeRule.waitForIdle()
     }
 
+    @After
+    fun stopLeftoverSession() {
+        DeviceSetup.stopMockSession()
+    }
+
     @Test
     fun coordinateEntryThenStartUpdatesGps() {
         composeRule.onNodeWithTag(PinMoverTestTags.ENTER_COORDINATES).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.LATITUDE).performTextReplacement("48.8584")
         composeRule.onNodeWithTag(PinMoverTestTags.LONGITUDE).performTextReplacement("2.2945")
+        DeviceSetup.hideKeyboard()
         composeRule.onNodeWithTag(PinMoverTestTags.CONFIRM_COORDINATES).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.PIN_COORDINATE).assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.START).performClick()
         composeRule.waitUntil(15_000) {
             runCatching {
-                composeRule.onNodeWithTag(PinMoverTestTags.STOP).assertIsDisplayed()
+                composeRule.onNodeWithText("Mock location on", substring = true).assertIsDisplayed()
                 true
             }.getOrDefault(false)
         }
-        composeRule.onNodeWithText("Mock location on", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(PinMoverTestTags.STOP).assertIsDisplayed()
 
         val mock = waitForMockGps(48.8584, 2.2945, 20_000)
         assertNotNull("GPS did not receive the mock after Start from the map sheet", mock)

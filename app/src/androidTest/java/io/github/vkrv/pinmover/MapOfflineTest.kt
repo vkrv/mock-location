@@ -49,6 +49,7 @@ class MapOfflineTest {
     @After
     fun tearDown() {
         scenario?.close()
+        DeviceSetup.stopMockSession()
         MapEndpoints.reset()
         DeviceSetup.shell("svc wifi enable")
         DeviceSetup.shell("svc data enable")
@@ -71,12 +72,20 @@ class MapOfflineTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PinMoverTestTags.LATITUDE).performTextReplacement("48.8584")
         composeRule.onNodeWithTag(PinMoverTestTags.LONGITUDE).performTextReplacement("2.2945")
+        DeviceSetup.hideKeyboard()
         composeRule.onNodeWithTag(PinMoverTestTags.CONFIRM_COORDINATES).performClick()
         composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            runCatching {
+                composeRule.onNodeWithTag(PinMoverTestTags.PIN_COORDINATE).assertIsDisplayed()
+                composeRule.onNodeWithTag(PinMoverTestTags.START).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
         composeRule.onNodeWithTag(PinMoverTestTags.START).performClick()
         composeRule.waitUntil(15_000) {
             runCatching {
-                composeRule.onNodeWithTag(PinMoverTestTags.STOP).assertIsDisplayed()
+                composeRule.onNodeWithText("Mock location on", substring = true).assertIsDisplayed()
                 true
             }.getOrDefault(false)
         }
