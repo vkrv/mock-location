@@ -31,6 +31,10 @@ select_mock_app() {
   adb shell appops get "$PINMOVER" android:mock_location
 }
 
+allow_overlay() {
+  adb shell appops set "$PINMOVER" SYSTEM_ALERT_WINDOW allow || true
+}
+
 echo "Preparing emulator for mock-location tests on API ${API_LEVEL}"
 adb wait-for-device
 adb shell settings put global development_settings_enabled 1 || true
@@ -55,6 +59,10 @@ select_mock_app
 enable_location
 grant_runtime_permissions
 select_mock_app
+# Overlay permission stays denied for the existing route-client tests so the
+# playback widget does not cover in-app controls. OverlayControlsClientTest
+# grants SYSTEM_ALERT_WINDOW itself.
+adb shell appops set "$PINMOVER" SYSTEM_ALERT_WINDOW deny || true
 ./gradlew --no-daemon :locationclient:connectedDebugAndroidTest
 
 bash .github/scripts/capture-design-qa.sh "$API_LEVEL"

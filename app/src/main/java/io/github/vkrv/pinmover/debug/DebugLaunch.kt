@@ -11,6 +11,9 @@ object DebugLaunch {
     const val EXTRA_GPX_ERROR = "pinmover_gpx_error"
     const val EXTRA_PLAYBACK_PAUSED = "pinmover_playback_paused"
     const val EXTRA_PLAYBACK_RATE = "pinmover_playback_rate"
+    const val EXTRA_OVERLAY_RATIONALE = "pinmover_overlay_rationale"
+    const val EXTRA_START_JOYSTICK = "pinmover_start_joystick"
+    const val EXTRA_WIDGET_COLLAPSED = "pinmover_widget_collapsed"
 
     @Volatile
     var openRoutes: Boolean = false
@@ -30,6 +33,15 @@ object DebugLaunch {
     @Volatile
     var playbackRate: Double? = null
 
+    @Volatile
+    var overlayRationale: Boolean = false
+
+    @Volatile
+    var startJoystick: Boolean = false
+
+    @Volatile
+    var widgetCollapsed: Boolean = false
+
     fun clear() {
         openRoutes = false
         seedRoute = false
@@ -37,5 +49,8 @@ object DebugLaunch {
         gpxError = null
         playbackPaused = false
         playbackRate = null
+        overlayRationale = false
+        startJoystick = false
+        widgetCollapsed = false
     }
 }

@@ -423,6 +423,97 @@ if ui.exists(tag="pinmover_stop"):
     ui.tap(tag="pinmover_stop")
 PY
 
+  # Step 7 overlays, rationale, tile, and revised editor.
+  ./gradlew --no-daemon :locationclient:installDebug
+  adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow || true
+  python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
+import importlib.util
+import subprocess
+import sys
+import time
+
+out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+def shot(name, wait=0.8):
+    time.sleep(wait)
+    ui.screenshot(f"{out_dir}/{name}-{variant}.png")
+
+def launch_extra(*pairs):
+    command = [
+        "adb", "shell", "am", "start", "-W", "-n",
+        "io.github.vkrv.pinmover/.MainActivity",
+    ]
+    if night_mode in ("yes", "no"):
+        command.extend(["--es", "pinmover_night_mode", night_mode])
+    command.extend(pairs)
+    subprocess.check_call(command)
+    time.sleep(1.2)
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_overlay_rationale", "true")
+ui.wait_for(tag="pinmover_overlay_rationale", timeout=20)
+shot("overlay-rationale")
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_seed_route", "true")
+ui.wait_for(tag="pinmover_route_editor", timeout=20)
+shot("route-editor-revised")
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_start_route", "true", "--es", "pinmover_playback_rate", "2.0")
+ui.wait_for(tag="pinmover_playback_sheet", timeout=20)
+time.sleep(1.0)
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"])
+time.sleep(0.6)
+subprocess.check_call([
+    "adb", "shell", "am", "start", "-W", "-n",
+    "io.github.vkrv.pinmover.locationclient/.ClientActivity",
+])
+time.sleep(1.2)
+if not (ui.exists(tag="pinmover_widget") or ui.exists(tag="pinmover_widget_pause")):
+    raise SystemExit("Playback widget did not appear over the other app")
+shot("widget-expanded-over-app")
+ui.tap(tag="pinmover_widget_collapse")
+time.sleep(0.6)
+if not ui.exists(tag="pinmover_widget_puck"):
+    raise SystemExit("Collapsed playback puck did not appear")
+shot("widget-collapsed-over-app")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-notifications"])
+time.sleep(1.0)
+shot("notification-playback-redesign")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_start_joystick", "true")
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_joystick") or ui.exists(tag="pinmover_joystick_pad"):
+        break
+    time.sleep(0.4)
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"])
+time.sleep(0.6)
+subprocess.check_call([
+    "adb", "shell", "am", "start", "-W", "-n",
+    "io.github.vkrv.pinmover.locationclient/.ClientActivity",
+])
+time.sleep(1.0)
+if not (ui.exists(tag="pinmover_joystick") or ui.exists(tag="pinmover_joystick_pad")):
+    raise SystemExit("Joystick overlay did not appear over the other app")
+shot("joystick-overlay")
+
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "io.github.vkrv.pinmover/.tile.PinMoverTileService"])
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-settings"])
+time.sleep(1.0)
+shot("quick-settings-tile")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
+if ui.exists(tag="pinmover_stop"):
+    ui.tap(tag="pinmover_stop")
+subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
+PY
+
   # Offline / tile-failure fallback, forced with unreachable endpoints.
   adb shell am force-stop "$PACKAGE"
   python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
@@ -463,6 +554,8 @@ PY
 
 ./gradlew --no-daemon :app:installDebug
 adb wait-for-device
+# Keep overlays off for the earlier map and playback captures.
+adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW deny || true
 
 for variant in light dark font2; do
   case "$variant" in

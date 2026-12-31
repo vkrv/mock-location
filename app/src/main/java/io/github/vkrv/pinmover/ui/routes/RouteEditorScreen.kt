@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -204,77 +205,71 @@ fun RouteEditorScreen(
                         ) {
                             Text(stringResource(R.string.route_add_coordinates))
                         }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                        ) {
-                            SpeedChip(
-                                label = stringResource(R.string.route_speed_walk),
-                                selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Walk,
-                                tag = PinMoverTestTags.ROUTE_SPEED_WALK,
-                                onClick = { speed = RouteSpeed.WALK_MPS },
-                            )
-                            SpeedChip(
-                                label = stringResource(R.string.route_speed_cycle),
-                                selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Cycle,
-                                tag = PinMoverTestTags.ROUTE_SPEED_CYCLE,
-                                onClick = { speed = RouteSpeed.CYCLE_MPS },
-                            )
-                            SpeedChip(
-                                label = stringResource(R.string.route_speed_drive),
-                                selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Drive,
-                                tag = PinMoverTestTags.ROUTE_SPEED_DRIVE,
-                                onClick = { speed = RouteSpeed.DRIVE_MPS },
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.route_speed_custom, speed),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Slider(
-                            value = speed.toFloat(),
-                            onValueChange = { speed = RouteSpeed.clamp(it.toDouble()) },
-                            valueRange = RouteSpeed.MIN_MPS.toFloat()..RouteSpeed.MAX_MPS.toFloat(),
-                        )
-                        Row(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                            verticalAlignment = Alignment.CenterVertically,
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.padding(spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
                             ) {
-                                Text(stringResource(R.string.route_loop), modifier = Modifier.weight(1f))
-                                Switch(
-                                    checked = loop,
-                                    onCheckedChange = { loop = it },
-                                    modifier = Modifier.testTag(PinMoverTestTags.ROUTE_LOOP),
+                                Text(
+                                    text = stringResource(R.string.route_speed_heading),
+                                    style = MaterialTheme.typography.titleSmall,
                                 )
-                            }
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(stringResource(R.string.route_reverse), modifier = Modifier.weight(1f))
-                                Switch(
-                                    checked = reverse,
-                                    onCheckedChange = { reverse = it },
-                                    modifier = Modifier.testTag(PinMoverTestTags.ROUTE_REVERSE),
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                ) {
+                                    SpeedChip(
+                                        label = stringResource(R.string.route_speed_walk),
+                                        selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Walk,
+                                        tag = PinMoverTestTags.ROUTE_SPEED_WALK,
+                                        onClick = { speed = RouteSpeed.WALK_MPS },
+                                    )
+                                    SpeedChip(
+                                        label = stringResource(R.string.route_speed_cycle),
+                                        selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Cycle,
+                                        tag = PinMoverTestTags.ROUTE_SPEED_CYCLE,
+                                        onClick = { speed = RouteSpeed.CYCLE_MPS },
+                                    )
+                                    SpeedChip(
+                                        label = stringResource(R.string.route_speed_drive),
+                                        selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Drive,
+                                        tag = PinMoverTestTags.ROUTE_SPEED_DRIVE,
+                                        onClick = { speed = RouteSpeed.DRIVE_MPS },
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.route_speed_custom, speed),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Slider(
+                                    value = speed.toFloat(),
+                                    onValueChange = { speed = RouteSpeed.clamp(it.toDouble()) },
+                                    valueRange = RouteSpeed.MIN_MPS.toFloat()..RouteSpeed.MAX_MPS.toFloat(),
                                 )
                             }
                         }
+                        ToggleRow(
+                            label = stringResource(R.string.route_loop),
+                            body = stringResource(R.string.route_loop_body),
+                            checked = loop,
+                            onCheckedChange = { loop = it },
+                            testTag = PinMoverTestTags.ROUTE_LOOP,
+                        )
+                        ToggleRow(
+                            label = stringResource(R.string.route_reverse),
+                            body = stringResource(R.string.route_reverse_body),
+                            checked = reverse,
+                            onCheckedChange = { reverse = it },
+                            testTag = PinMoverTestTags.ROUTE_REVERSE,
+                        )
                         TextButton(onClick = onImportGpx) {
                             Text(stringResource(R.string.routes_import_gpx))
                         }
                     }
-                    StartStopButton(
-                        label = stringResource(R.string.route_save),
-                        contentDescription = stringResource(R.string.route_save),
-                        onClick = { onSave(draft()) },
-                        enabled = waypoints.size >= 2,
-                        testTag = PinMoverTestTags.ROUTE_SAVE,
-                    )
                     StartStopButton(
                         label = stringResource(R.string.route_start),
                         contentDescription = stringResource(R.string.route_start),
@@ -282,6 +277,16 @@ fun RouteEditorScreen(
                         enabled = waypoints.size >= 2,
                         testTag = PinMoverTestTags.ROUTE_START,
                     )
+                    FilledTonalButton(
+                        onClick = { onSave(draft()) },
+                        enabled = waypoints.size >= 2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = spacing.startHeight)
+                            .testTag(PinMoverTestTags.ROUTE_SAVE),
+                    ) {
+                        Text(stringResource(R.string.route_save))
+                    }
                 }
             }
         }
@@ -297,6 +302,38 @@ fun RouteEditorScreen(
                 coordinateOpen = false
             },
             onDismiss = { coordinateOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    label: String,
+    body: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+) {
+    val spacing = PinMoverThemeTokens.spacing
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = spacing.minTouch),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag),
         )
     }
 }
