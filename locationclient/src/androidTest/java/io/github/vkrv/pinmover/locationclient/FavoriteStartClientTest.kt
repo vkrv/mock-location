@@ -161,7 +161,7 @@ class FavoriteStartClientTest {
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             val xml = dumpHierarchy()
-            if (xml.contains("pinmover_start") || xml.contains("Mocking")) return
+            if (reachedMapHome(xml)) return
             when {
                 xml.contains("pinmover_setup_go_to_map") -> tapResource("pinmover_setup_go_to_map")
                 xml.contains("pinmover_setup_continue") -> tapResource("pinmover_setup_continue")
@@ -170,9 +170,15 @@ class FavoriteStartClientTest {
                 else -> SystemClock.sleep(300)
             }
         }
-        if (dumpHierarchy().contains("pinmover_start") || dumpHierarchy().contains("Mocking")) return
+        if (reachedMapHome(dumpHierarchy())) return
         throw AssertionError("PinMover did not reach the map home after setup")
     }
+
+    private fun reachedMapHome(xml: String): Boolean =
+        xml.contains("pinmover_start") ||
+            xml.contains("pinmover_stop") ||
+            xml.contains("Mock location on") ||
+            xml.contains("Mocking")
 
     private fun stopPinMoverFromUi() {
         bringPinMoverToFront()
@@ -226,7 +232,8 @@ class FavoriteStartClientTest {
             val xml = dumpHierarchy()
             if (xml.contains("pinmover_search") ||
                 xml.contains("pinmover_setup_welcome") ||
-                xml.contains("pinmover_start")
+                xml.contains("pinmover_start") ||
+                xml.contains("pinmover_stop")
             ) {
                 return
             }
