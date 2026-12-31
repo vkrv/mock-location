@@ -249,7 +249,18 @@ class FavoriteStartClientTest {
     private fun startGpsListener() {
         stopGpsListener()
         val manager = context.getSystemService(LocationManager::class.java)
-        val listener = LocationListener { location -> gpsFixes.add(Location(location)) }
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                gpsFixes.add(Location(location))
+            }
+
+            override fun onProviderEnabled(provider: String) = Unit
+
+            override fun onProviderDisabled(provider: String) = Unit
+
+            @Deprecated("Deprecated in API")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+        }
         gpsListener = listener
         manager.requestLocationUpdates(
             LocationManager.GPS_PROVIDER,

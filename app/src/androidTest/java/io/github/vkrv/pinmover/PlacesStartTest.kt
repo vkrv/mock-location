@@ -90,7 +90,18 @@ class PlacesStartTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = context.getSystemService(LocationManager::class.java)
         val fixes = mutableListOf<Location>()
-        val listener = LocationListener { location -> fixes.add(Location(location)) }
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                fixes.add(Location(location))
+            }
+
+            override fun onProviderEnabled(provider: String) = Unit
+
+            override fun onProviderDisabled(provider: String) = Unit
+
+            @Deprecated("Deprecated in API")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+        }
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 200L, 0f, listener, Looper.getMainLooper())
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         var match: Location? = null
