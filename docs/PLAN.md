@@ -2,6 +2,8 @@
 
 PinMover is an ad-free native Android mock location app for location testing and privacy. The GitHub repository stays `mock-location`. Work lands as one pull request per step.
 
+Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILITY.md). Those documents are the acceptance reference for UI and for foreground/background mocking. This plan stays the step sequence.
+
 ## Product constraints
 
 - Kotlin, Jetpack Compose, Material 3.
@@ -23,23 +25,34 @@ PinMover is an ad-free native Android mock location app for location testing and
 | compileSdk / targetSdk | compileSdk 37.2, targetSdk 36 | Play requires targetSdk 36. Current Compose and AndroidX libraries require compiling against API 37.1 or later, so compileSdk is 37.2. |
 | JDK | 21 | Current LTS available on GitHub-hosted runners and this environment. Bytecode target remains 17. |
 | Toolchain | AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2026.12.00 | Current stable releases as of December 2026. AGP 9 built-in Kotlin is used; the Compose compiler plugin pins Kotlin 2.5.0. |
-| CI emulators | API 29 and API 36, Google APIs x86_64 | One older and one current-enough Android version. API 36 matches targetSdk and has a stable Google APIs image. API 37.2 emulator boot on GitHub-hosted runners is not proven here, so CI does not use it yet. |
+| CI emulators | API 29 and API 36, Google APIs x86_64 | One older and one current-enough Android version. API 36 matches targetSdk and has a stable Google APIs image. API 37.2 emulator boot on GitHub-hosted runners is not proven here, so CI does not use it yet. API 37 images exist under minor-version names; add a CI job only after a runner boots one. |
 | Step 1 permissions | None | The first screen only validates coordinates. Location permissions wait for the engine step. |
-| Step 2 mock providers | `LocationManager` test providers `gps` and `network`, plus `fused` on API 31+, and `FusedLocationProviderClient` mock mode when Play services is present | Official mock APIs only. API 29 has no platform `fused` provider, so fused coverage there is Play services mock mode. |
-| Step 2 update rate | 1 Hz fixed coordinate | Fast enough that client apps do not snap back to the real location, without flooding the provider. |
-| Step 2 mock fix fields | accuracy 5 m, altitude 15 m, bearing 0, speed 0, current wall time and elapsed realtime, plus API 26 accuracy fields | Stationary pin with complete timestamps so fused and GPS clients accept the fix. The mock flag stays visible. |
-| Step 2 FGS type | `location` with `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` | Play-policy-appropriate type for a user-started, long-running location session. Started only from the in-app Start action. |
+| Step 2 mock providers | `LocationManager` test providers `gps` and `network`, plus `fused` on API 31+, and `FusedLocationProviderClient` mock mode when Play services is present | Official mock APIs only. API 29 has no platform `fused` provider, so fused coverage there is Play services mock mode. Each tick builds one sample and pushes it to every installed test provider and, when fused mock mode is active, through `setMockLocation`. |
+| Step 2 update rate | 1 Hz fixed coordinate, scheduled on elapsed realtime | Fast enough that client apps do not snap back to the real location, without flooding the provider. A late tick emits immediately and schedules the next tick from the new emit time. Missed ticks are not burst. |
+| Step 2 mock fix fields | accuracy 5 m, altitude 15 m, bearing 0, speed 0, strictly increasing wall time and elapsed realtime, plus API 26 accuracy fields | Stationary pin with complete timestamps so fused and GPS clients accept the fix. The mock flag stays visible. If a clock stalls or wall time jumps backward, the next sample still advances both timestamps. |
+| Step 2 FGS type | `location` with `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` | Play-policy-appropriate type for a user-started, long-running location session. Started only from the in-app Start action. The 1 Hz loop stays inside this service. |
 | Step 2 location permission | `ACCESS_COARSE_LOCATION` only | PinMover does not read the device location. Coarse is the minimum grant that starts a location FGS and satisfies Play services fused APIs. Fine location is omitted to stay inside Play minimum-scope rules. |
 | Step 2 mock-app marker | Declare signature permission `ACCESS_MOCK_LOCATION` | Never granted to PinMover. Required for the app to appear in Developer options > Select mock location app. |
 | Step 2 notifications | `POST_NOTIFICATIONS` | Needed on API 33+ so the ongoing Stop notification is visible. Start still proceeds if the user denies it; the service can run without a visible notification. |
-| Step 2 omitted permissions | No `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, or `INTERNET` | Background location is unnecessary when the FGS is started from the foreground. |
-| Step 2 wake lock | `WAKE_LOCK`, partial, held only while the mock foreground service is running | The 1 Hz emitter must keep ticking with the screen off and in Doze. The lock is released on stop or service destroy. |
-| Step 2 restore on stop | Remove test providers and call `setMockMode(false)` | Real GPS/network/fused return. |
-| Step 2 process death | `START_NOT_STICKY`. Next launch clears leftover test providers if a session was marked active. Mocking does not auto-restart. | The system may kill the process. Leaving mock providers in place would keep a stale pin with no notification. Auto-restart would start mocking without a fresh user action. Full recovery UX is step 8. |
+| Step 2 omitted permissions | No `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `INTERNET`, or `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Background location is unnecessary when the FGS is started from the foreground. The direct battery-exemption request stays out of v1. |
+| Step 2 wake lock | `WAKE_LOCK`, partial, tagged `pinmover:mock-session`, 10-minute timeout renewed from the tick loop, held only while the mock foreground service is starting or running | The owner required screen-off and Doze proof on this PR, so the reliability wake-lock policy lands with the engine. The lock is released on stop, failure, revoke, or service destroy. |
+| Step 2 restore on stop | Stop the tick loop, call `setMockMode(false)` whenever Play services is present, remove test providers, release the wake lock, and clear the session record | Real GPS/network/fused return. Cleanup is idempotent and also runs from `onDestroy` and from the next cold start. |
+| Step 2 process death | `START_NOT_STICKY`. Next launch clears leftover test providers and fused mock mode if a session was marked active. Mocking does not auto-restart. | The system may kill the process. Leaving mock providers in place would keep a stale pin with no notification. Auto-restart would start mocking without a fresh user action. Full resume-or-restore UX is step 8. |
 | Step 2 client proof | Separate `:locationclient` APK, applicationId `io.github.vkrv.pinmover.locationclient` | Instrumented tests in PinMover share PinMover's UID, so a second package is required to prove another app reads the mock. |
 | allowBackup | Still `true` in step 2 | Decide in step 8 with the rest of reliability and local-data handling. |
+| Design system | Material 3 Expressive, brand teal/sand/copper fallback, dynamic color on API 31+ | [DESIGN.md](DESIGN.md). The step 1 palette stays the brand fallback. |
+| Navigation | Map home plus Places, Routes, and Settings | Guided setup is a gate, not a tab. |
+| Map provider | MapLibre Native with OpenFreeMap styles, no API key | Commercial use allowed, attribution required, no billing account. Google Maps SDK needs a key and a billing account. OSM public raster tiles are a poor default for a published app. |
+| Place search | Photon typeahead, plus local coordinate parsing | Nominatim public API forbids autocomplete. Photon needs no key and allows fair use. |
+| Reliability model | Location foreground service, 1 Hz feed, persisted session, cleanup on every exit | [RELIABILITY.md](RELIABILITY.md). Step 2 already feeds 1 Hz, holds a scoped wake lock, and cleans up leftovers. Step 8 adds persisted resume, revoke UX, and the remaining reliability tests. |
+| Wake lock | Added in step 2; hold a partial lock only while a session runs | Screen-off and Doze ticks need the CPU. Policy matches [RELIABILITY.md](RELIABILITY.md) section 6. |
+| Battery exemption | No `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in v1 | Play restricts the direct request. Settings opens the system battery list instead. |
+| Reboot | Do not auto-start mocking | Location foreground services cannot be started casually from the background, and mocking is user-started. |
+| Backup | Decide in step 8; default recommendation is `allowBackup=false` once places exist | Favorites and routes are local. Backup would copy them off device unless excluded. |
 | Maven repositories | Google Maven, Google's Maven Central mirror, then Maven Central | The Google mirror avoids Maven Central 429s seen while bootstrapping this environment. |
 | Cloud agent SDK | `.cursor/install-android-sdk.sh` | Linux x86_64 only. Later Linux agents get platform 37.2, build-tools 36.0.0, and platform-tools. macOS and Windows should use Android Studio. Nested virtualization is left unset until emulator work on Cloud Agents is requested. |
+
+Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
 
 ## Play Console declarations (needed from step 2)
 
@@ -60,6 +73,19 @@ Recorded now so the permanent store identity stays consistent:
 - Keep `Free`, `No Ads`, and `Best` out of the title, per Play metadata policy.
 - Mention that the app is ad-free in the full description.
 - Position the listing as a location testing and privacy tool.
+- Screenshots and the feature graphic follow [DESIGN.md](DESIGN.md) section 12.
+
+## Design-QA gate
+
+From step 3 onward, a pull request that changes UI does not merge until screenshots have been reviewed against [DESIGN.md](DESIGN.md).
+
+Required on both CI emulator APIs, API 29 and API 36:
+
+- Light theme
+- Dark theme
+- Font scale 200%
+
+Capture Map idle, Map running when mocking exists, setup or blocked state when that PR touches setup, and every new screen in the PR. CI uploads the images. The PR links them. Clipped Start/Stop, hidden map attribution, or unreadable 200% font fails the gate.
 
 ## Steps
 
@@ -98,34 +124,44 @@ Verification:
 - Instrumented or companion-app test that the mock location is observed, then restored after stop.
 - Manifest review: only the permissions and FGS type the engine needs.
 - CI emulator jobs on API 29 and API 36 select PinMover with `appops`, run the separate `:locationclient` tests, and upload a screenshot of the engine running.
-- The client test holds the mock after Home for 45s, with the screen off for 45s, and in forced Doze for 30s when the emulator accepts `deviceidle force-idle`. Every fix in those windows must stay on the mocked coordinate.
+- The client test holds the mock after Home for 45s, with the screen off for 60s, and in forced Doze for 60s when the emulator accepts `deviceidle force-idle`. Every fix in those windows must stay on the mocked coordinate, and timestamps must keep advancing. These are the step 2 parts of [RELIABILITY.md](RELIABILITY.md) section 17.1.
+
+Step 8 closes the remaining reliability gaps in [RELIABILITY.md](RELIABILITY.md): persisted resume, revoke UX, standby-bucket and process-death CI, and the 3-minute soak. UI from step 2 is temporary until the map home replaces it.
 
 ### 3. Guided setup
 
 Acceptance criteria:
 
-- Checks Developer options mock-location app selection and required permissions.
-- Deep links into the relevant system settings screens.
-- Clear blocked/ready state before mocking can start.
+- Checks Developer options, mock-location app selection, coarse location permission, device location, and notification permission.
+- Deep links into the matching system settings screens.
+- Clear blocked and ready states before mocking can start.
+- Recovery when PinMover is not the selected mock app, including after a later revoke.
+- Work-profile or secondary-user message when Developer options are unavailable.
+- Setup UI follows [DESIGN.md](DESIGN.md) section 4.1, including the brand theme.
 
 Verification:
 
 - UI tests or instrumented checks for each setup state.
 - Manual pass on an emulator: missing setting, granted setting, revoked later.
+- Design-QA gate screenshots for the setup screens.
 
 ### 4. Map and search
 
 Acceptance criteria:
 
-- Pick a point on a map, search for a place, or enter coordinates manually.
-- Map and search providers whose terms allow a published app.
+- Map home from [DESIGN.md](DESIGN.md): pick a point, search a place, or enter coordinates.
+- MapLibre with OpenFreeMap, visible attribution, and a coordinate fallback if tiles fail.
+- Photon search with debounce, User-Agent, and coordinate-parser handoff.
+- `INTERNET` added in this step only.
 - Selected coordinate uses the step 1 parser/validator.
+- Big Start/Stop and session status on the map sheet, wired to the step 2 engine.
 
 Verification:
 
 - Unit tests for search result mapping and coordinate handoff.
 - UI test: manual coordinates still work if map tiles fail.
-- License/attribution visible where the provider requires it.
+- License/attribution visible on the map and in Settings.
+- Design-QA gate screenshots, including tile-failure fallback if the test can force it.
 
 ### 5. Saved places
 
@@ -133,50 +169,65 @@ Acceptance criteria:
 
 - Favorites and history stored locally only.
 - No account, sync, analytics, or network backup of places.
+- Empty states and row actions from [DESIGN.md](DESIGN.md) section 4.5.
+- Choosing a saved place selects the pin on Map. It does not start mocking until the user taps Start.
 
 Verification:
 
 - Unit tests for save, rename, delete, and history order.
 - Instrumented test: process restart keeps local places.
+- Design-QA gate screenshots for empty and populated lists.
 
 ### 6. Routes
 
 Acceptance criteria:
 
 - Waypoints, speed, loop, pause/resume.
-- GPX import.
-- Route playback uses the same official mock providers as fixed location.
+- GPX import, including invalid-file errors.
+- Route playback uses the same official mock providers as fixed location, with speed and bearing on each fix.
+- Playback UI from [DESIGN.md](DESIGN.md) section 4.6.
+- Stop still restores the real location.
 
 Verification:
 
 - Unit tests for interpolation, loop, pause, and GPX parsing (including invalid files).
 - Instrumented test: a short route updates the companion test app, then stop restores providers.
+- Design-QA gate screenshots for the editor and playback sheet.
 
 ### 7. Quick controls
 
 Acceptance criteria:
 
-- Floating joystick overlay.
-- Quick Settings tile to start/stop or open the app.
+- Floating joystick overlay from [DESIGN.md](DESIGN.md) section 4.7.
+- Quick Settings tile to start/stop or open the app, obeying foreground-service start rules in [RELIABILITY.md](RELIABILITY.md).
 - Overlay permission requested only when the joystick is used.
+- Notification Stop still works with the screen off.
+- Dismissing the overlay leaves a consistent engine state.
 
 Verification:
 
 - Instrumented or UI Automator test for the tile.
 - Manual overlay check: joystick moves the mock location; dismissing it leaves a consistent engine state.
+- Design-QA gate screenshots for the tile is not required; screenshot the in-app joystick entry and the permission rationale.
 
 ### 8. Reliability and polish
 
 Acceptance criteria:
 
+- Implements [RELIABILITY.md](RELIABILITY.md): wake lock while running, persisted session, process-death resume or cleanup, revoke handling, reboot does not auto-start, notification-denied path, OEM Keep running guidance.
 - Long screen-off runs stay alive within Play FGS rules.
 - Recovery from process death and revoked permissions.
-- Finished UI, empty/error states, and accessibility labels.
+- Cleanup guarantee: Stop, crash recovery, and failed resume restore the real location.
+- Finished UI, empty/error states, accessibility labels, dark mode, and 200% font scale from [DESIGN.md](DESIGN.md).
+- `allowBackup` decided and recorded in this plan.
+- No `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` unless the owner later approves a Play declaration.
 
 Verification:
 
-- Instrumented tests for process death restore and permission revocation.
-- Manual screen-off run on an emulator or device.
+- CI reliability tests from [RELIABILITY.md](RELIABILITY.md) section 17.1 on API 29 and API 36, including screen off, Doze force-idle, standby bucket, process death, and permission revoke.
+- 3-minute CI soak with the screen off.
+- Design-QA gate on the finished main screens.
+- Owner manual checklist in [RELIABILITY.md](RELIABILITY.md) section 17.2 on a real phone before production. Pixel is required; one aggressive OEM is strongly preferred.
 - Lint and accessibility checks.
 
 ### 9. Release prep
@@ -185,14 +236,16 @@ Acceptance criteria:
 
 - Signed AAB.
 - Store listing using the title and short description recorded above.
-- Screenshots, privacy policy, and Play declarations (including mock location / sensitive permissions as required).
+- Screenshots, feature graphic, privacy policy, and Play declarations, including location foreground service, coarse location, and overlay if the joystick shipped.
 - Full description states that PinMover is ad-free.
+- Screenshots follow [DESIGN.md](DESIGN.md) section 12 and show the real UI.
+- Privacy policy matches actual data handling: local places, map and search network requests, no ads or analytics.
 
 Verification:
 
 - `bundleRelease` produces a signed AAB.
 - Listing draft reviewed against Play metadata policy.
-- Privacy policy matches actual data handling (local only, no ads/analytics).
+- Privacy policy matches actual data handling.
 
 ### 10. Play Store
 
@@ -201,9 +254,19 @@ Acceptance criteria:
 - Internal testing track published.
 - Closed testing if Play requires it for the developer account.
 - Production release after test feedback.
+- Internal testers complete the owner reliability checklist on a real phone.
 
 Verification:
 
 - Play Console tracks show the uploaded AAB.
 - Testers can install and complete setup + a fixed mock location.
 - Production listing matches the approved title, descriptions, and declarations.
+
+## Owner decisions still open
+
+- Extra UI languages after English.
+- Support email and privacy-policy URL.
+- Whether a later release may add Google Maps behind a billing key. v1 uses MapLibre and OpenFreeMap.
+- Whether to self-host map tiles or Photon if public fair use becomes unreliable.
+- Play target audience and content rating. Do not target children.
+- Direct battery-optimization exemption, only if reliability tests show the core session cannot survive Doze without it.
