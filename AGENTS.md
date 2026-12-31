@@ -24,7 +24,9 @@ bash .cursor/install-android-sdk.sh
 ./gradlew lintDebug testDebugUnitTest assembleDebug
 
 # Instrumented tests (emulator or device required)
-./gradlew connectedDebugAndroidTest
+adb shell appops set io.github.vkrv.pinmover android:mock_location allow
+./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:installDebug :locationclient:installDebug :locationclient:connectedDebugAndroidTest
 ```
 
 `local.properties` is machine-specific and gitignored. Gradle also honors `ANDROID_HOME`.
@@ -34,12 +36,13 @@ bash .cursor/install-android-sdk.sh
 GitHub Actions runs on every pull request and on pushes to `main`:
 
 1. `lintDebug`, `testDebugUnitTest`, `assembleDebug`
-2. Instrumented tests on Google APIs emulators, API 29 and API 36
+2. Instrumented tests on Google APIs emulators, API 29 and API 36, including the separate `:locationclient` mock-location proof
 
-Artifacts: debug APK, unit/lint reports, instrumented reports, emulator screenshots.
+Artifacts: debug APK, location-client APK, unit/lint reports, instrumented reports, emulator screenshots of the engine running.
 
 ## Testing notes
 
-- Domain logic lives under `io.github.vkrv.pinmover.domain` and should stay free of Android framework types when practical.
+- Domain logic lives under `io.github.vkrv.pinmover.domain` and `io.github.vkrv.pinmover.engine` and should stay free of Android framework types when practical.
 - First-screen UI tests use Compose test tags in `PinMoverTestTags`.
-- Later fused-location tests need Google APIs emulator images, which CI already uses.
+- Separate-client mock tests live in `:locationclient` and need PinMover installed plus `adb shell appops set io.github.vkrv.pinmover android:mock_location allow`.
+- Fused-location tests need Google APIs emulator images, which CI already uses. Skip fused assertions only with an explicit log if Play services is unavailable.

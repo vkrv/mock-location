@@ -1,15 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PinMover</string>
-    <string name="purpose">PinMover is a location testing and privacy tool. It will set a mock location on this device using Android\'s official mock location APIs.</string>
-    <string name="step_notice">This build is the project foundation. Mocking starts in a later step, after you choose PinMover as the mock location app in Developer options.</string>
-    <string name="coordinate_heading">Check a coordinate</string>
+    <string name="purpose">PinMover is a location testing and privacy tool. It sets a mock location on this device using Android\'s official mock location APIs.</string>
+    <string name="step_notice">Choose PinMover as the mock location app in Developer options, then start a fixed coordinate. Guided setup comes in a later step.</string>
+    <string name="coordinate_heading">Fixed coordinate</string>
     <string name="latitude_label">Latitude</string>
     <string name="longitude_label">Longitude</string>
-    <string name="check_coordinates">Validate</string>
-    <string name="coordinate_ok">Valid coordinate: %1$.6f, %2$.6f</string>
+    <string name="start_mocking">Start</string>
+    <string name="stop_mocking">Stop</string>
+    <string name="status_heading">Engine status</string>
+    <string name="status_idle">Idle. Real location is unchanged.</string>
+    <string name="status_starting">Starting mock location at %1$s…</string>
+    <string name="status_running_fused">Mocking %1$s on GPS, network, and fused providers.</string>
+    <string name="status_running_providers">Mocking %1$s on GPS and network providers. Fused mock mode is unavailable.</string>
+    <string name="status_stopping">Stopping and restoring the real location…</string>
+    <string name="status_blocked_mock_app">PinMover is not the selected mock location app. Choose it in Developer options, then start again.</string>
+    <string name="status_failed">Could not mock location: %1$s</string>
     <string name="error_empty">Enter both latitude and longitude.</string>
     <string name="error_not_a_number">Use decimal degrees, for example 37.7749 and -122.4194.</string>
     <string name="error_latitude_range">Latitude must be between -90 and 90.</string>
     <string name="error_longitude_range">Longitude must be between -180 and 180.</string>
+    <string name="error_location_permission">Location permission is required to start the mock location service.</string>
+    <string name="error_location_disabled">Turn on device location, then start again.</string>
+    <string name="notification_channel_name">Mock location</string>
+    <string name="notification_channel_description">Shown while PinMover is feeding a mock location.</string>
+    <string name="notification_title">PinMover is mocking location</string>
+    <string name="notification_text">Holding %1$s</string>
 </resources>

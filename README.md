@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 1 of [docs/PLAN.md](docs/PLAN.md) is the foundation: Compose UI, coordinate validation, unit tests, instrumented UI tests, and CI.
+Step 2 of [docs/PLAN.md](docs/PLAN.md) adds the mock location engine: a user-started foreground service feeds a fixed coordinate to official test providers and fused mock mode, then restores the real location on stop.
 
 ## Requirements
 
@@ -23,18 +23,23 @@ On a Linux x86_64 Cloud Agent, SDK setup is in [`.cursor/install-android-sdk.sh`
 ./gradlew lintDebug testDebugUnitTest assembleDebug
 ```
 
-Instrumented tests need a connected emulator or device with Google APIs:
+Instrumented tests need a connected emulator or device with Google APIs. Install PinMover, select it as the mock location app, then run the UI tests and the separate client tests:
 
 ```bash
-./gradlew connectedDebugAndroidTest
+adb shell appops set io.github.vkrv.pinmover android:mock_location allow
+./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:installDebug :locationclient:installDebug :locationclient:connectedDebugAndroidTest
 ```
 
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The separate client APK is `locationclient/build/outputs/apk/debug/locationclient-debug.apk`.
 
 ## Project layout
 
 - `app/` — PinMover Android application
+- `locationclient/` — separate test client that reads GPS and fused location
 - `docs/PLAN.md` — approved steps, acceptance criteria, and decisions
+- `docs/DESIGN.md` — UI and design-QA spec
+- `docs/RELIABILITY.md` — foreground, background, and restore spec
 - `AGENTS.md` — rules and commands for later agents
 - `.github/workflows/ci.yml` — lint, unit tests, assemble, emulator tests
 

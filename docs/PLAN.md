@@ -27,19 +27,42 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Toolchain | AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2026.12.00 | Current stable releases as of December 2026. AGP 9 built-in Kotlin is used; the Compose compiler plugin pins Kotlin 2.5.0. |
 | CI emulators | API 29 and API 36, Google APIs x86_64 | One older and one current-enough Android version. API 36 matches targetSdk and has a stable Google APIs image. API 37.2 emulator boot on GitHub-hosted runners is not proven here, so CI does not use it yet. API 37 images exist under minor-version names; add a CI job only after a runner boots one. |
 | Step 1 permissions | None | The first screen only validates coordinates. Location permissions wait for the engine step. |
+| Step 2 mock providers | `LocationManager` test providers `gps` and `network`, plus `fused` on API 31+, and `FusedLocationProviderClient` mock mode when Play services is present | Official mock APIs only. API 29 has no platform `fused` provider, so fused coverage there is Play services mock mode. Each tick builds one sample and pushes it to every installed test provider and, when fused mock mode is active, through `setMockLocation`. |
+| Step 2 update rate | 1 Hz fixed coordinate, scheduled on elapsed realtime | Fast enough that client apps do not snap back to the real location, without flooding the provider. A late tick emits immediately and schedules the next tick from the new emit time. Missed ticks are not burst. |
+| Step 2 mock fix fields | accuracy 5 m, altitude 15 m, bearing 0, speed 0, strictly increasing wall time and elapsed realtime, plus API 26 accuracy fields | Stationary pin with complete timestamps so fused and GPS clients accept the fix. The mock flag stays visible. If a clock stalls or wall time jumps backward, the next sample still advances both timestamps. |
+| Step 2 FGS type | `location` with `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` | Play-policy-appropriate type for a user-started, long-running location session. Started only from the in-app Start action. The 1 Hz loop stays inside this service. |
+| Step 2 location permission | `ACCESS_COARSE_LOCATION` only | PinMover does not read the device location. Coarse is the minimum grant that starts a location FGS and satisfies Play services fused APIs. Fine location is omitted to stay inside Play minimum-scope rules. |
+| Step 2 mock-app marker | Declare signature permission `ACCESS_MOCK_LOCATION` | Never granted to PinMover. Required for the app to appear in Developer options > Select mock location app. |
+| Step 2 notifications | `POST_NOTIFICATIONS` | Needed on API 33+ so the ongoing Stop notification is visible. Start still proceeds if the user denies it; the service can run without a visible notification. |
+| Step 2 omitted permissions | No `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `INTERNET`, or `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Background location is unnecessary when the FGS is started from the foreground. The direct battery-exemption request stays out of v1. |
+| Step 2 wake lock | `WAKE_LOCK`, partial, tagged `pinmover:mock-session`, 10-minute timeout renewed from the tick loop, held only while the mock foreground service is starting or running | The owner required screen-off and Doze proof on this PR, so the reliability wake-lock policy lands with the engine. The lock is released on stop, failure, revoke, or service destroy. |
+| Step 2 restore on stop | Stop the tick loop, call `setMockMode(false)` whenever Play services is present, remove test providers, release the wake lock, and clear the session record | Real GPS/network/fused return. Cleanup is idempotent and also runs from `onDestroy` and from the next cold start. |
+| Step 2 process death | `START_NOT_STICKY`. Next launch clears leftover test providers and fused mock mode if a session was marked active. Mocking does not auto-restart. | The system may kill the process. Leaving mock providers in place would keep a stale pin with no notification. Auto-restart would start mocking without a fresh user action. Full resume-or-restore UX is step 8. |
+| Step 2 client proof | Separate `:locationclient` APK, applicationId `io.github.vkrv.pinmover.locationclient` | Instrumented tests in PinMover share PinMover's UID, so a second package is required to prove another app reads the mock. |
+| allowBackup | Still `true` in step 2 | Decide in step 8 with the rest of reliability and local-data handling. |
 | Design system | Material 3 Expressive, brand teal/sand/copper fallback, dynamic color on API 31+ | [DESIGN.md](DESIGN.md). The step 1 palette stays the brand fallback. |
 | Navigation | Map home plus Places, Routes, and Settings | Guided setup is a gate, not a tab. |
 | Map provider | MapLibre Native with OpenFreeMap styles, no API key | Commercial use allowed, attribution required, no billing account. Google Maps SDK needs a key and a billing account. OSM public raster tiles are a poor default for a published app. |
 | Place search | Photon typeahead, plus local coordinate parsing | Nominatim public API forbids autocomplete. Photon needs no key and allows fair use. |
-| Reliability model | Location foreground service, 1 Hz feed, persisted session, cleanup on every exit | [RELIABILITY.md](RELIABILITY.md). Fits the step 2 engine in PR #2. |
-| Wake lock | Add `WAKE_LOCK` in step 8; hold a partial lock only while a session runs | Step 2 omitted it. Screen-off ticks need the CPU. |
+| Reliability model | Location foreground service, 1 Hz feed, persisted session, cleanup on every exit | [RELIABILITY.md](RELIABILITY.md). Step 2 already feeds 1 Hz, holds a scoped wake lock, and cleans up leftovers. Step 8 adds persisted resume, revoke UX, and the remaining reliability tests. |
+| Wake lock | Added in step 2; hold a partial lock only while a session runs | Screen-off and Doze ticks need the CPU. Policy matches [RELIABILITY.md](RELIABILITY.md) section 6. |
 | Battery exemption | No `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in v1 | Play restricts the direct request. Settings opens the system battery list instead. |
 | Reboot | Do not auto-start mocking | Location foreground services cannot be started casually from the background, and mocking is user-started. |
 | Backup | Decide in step 8; default recommendation is `allowBackup=false` once places exist | Favorites and routes are local. Backup would copy them off device unless excluded. |
 | Maven repositories | Google Maven, Google's Maven Central mirror, then Maven Central | The Google mirror avoids Maven Central 429s seen while bootstrapping this environment. |
 | Cloud agent SDK | `.cursor/install-android-sdk.sh` | Linux x86_64 only. Later Linux agents get platform 37.2, build-tools 36.0.0, and platform-tools. macOS and Windows should use Android Studio. Nested virtualization is left unset until emulator work on Cloud Agents is requested. |
 
-Step 2 engine decisions are recorded by the location-engine pull request when it lands: test providers, 1 Hz fixed coordinate, location foreground service, coarse location only, notification permission, and restore on Stop. Later steps must keep those choices unless a reliability test forces a documented change.
+Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
+
+## Play Console declarations (needed from step 2)
+
+These are recorded now. They are submitted in step 9 with the store listing.
+
+- **Foreground service type `location`**: describe the user-started mock-location session, the impact if the service is deferred or interrupted (client apps would snap back to the real location), and a video that shows the user entering a coordinate and tapping Start. Use case: other / user-initiated mock location for testing and privacy, closest to ongoing location while a foreground service is running.
+- **Location permission (`ACCESS_COARSE_LOCATION`)**: PinMover does not collect or upload device location. The permission is required to start the location foreground service and to call Play services fused mock APIs. Data stays on device.
+- **Precise location (`ACCESS_FINE_LOCATION`)**: not requested in step 2. Revisit only if a later feature must read the device's precise location.
+- **Background location**: not requested. Mocking continues through the user-started location foreground service.
+- **Mock location**: `ACCESS_MOCK_LOCATION` is a signature marker, not a Play sensitive-permission form item. The listing must still describe official mock-location use and Developer options setup.
 
 ## Play listing notes (step 9)
 
@@ -100,8 +123,10 @@ Verification:
 - Unit tests for engine state transitions.
 - Instrumented or companion-app test that the mock location is observed, then restored after stop.
 - Manifest review: only the permissions and FGS type the engine needs.
+- CI emulator jobs on API 29 and API 36 select PinMover with `appops`, run the separate `:locationclient` tests, and upload a screenshot of the engine running.
+- The client test holds the mock after Home for 45s, with the screen off for 60s, and in forced Doze for 60s when the emulator accepts `deviceidle force-idle`. Every fix in those windows must stay on the mocked coordinate, and timestamps must keep advancing. These are the step 2 parts of [RELIABILITY.md](RELIABILITY.md) section 17.1.
 
-Step 2 may land before the design and reliability specs. Step 8 closes the reliability gaps in [RELIABILITY.md](RELIABILITY.md). UI from step 2 is temporary until the map home replaces it.
+Step 8 closes the remaining reliability gaps in [RELIABILITY.md](RELIABILITY.md): persisted resume, revoke UX, standby-bucket and process-death CI, and the 3-minute soak. UI from step 2 is temporary until the map home replaces it.
 
 ### 3. Guided setup
 
