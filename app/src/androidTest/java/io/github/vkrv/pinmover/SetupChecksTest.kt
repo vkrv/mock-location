@@ -1,9 +1,7 @@
 package io.github.vkrv.pinmover
 
-import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -91,24 +89,6 @@ class SetupChecksTest {
     }
 
     @Test
-    fun revokedLocationPermissionShowsRecoveryOnHome() {
-        DeviceSetup.makeReady()
-        launch()
-        composeRule.onNodeWithTag(PinMoverTestTags.START).performScrollTo().assertIsDisplayed()
-
-        scenario?.close()
-        DeviceSetup.revokeLocationPermission()
-        launch()
-        composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
-        composeRule.onNodeWithText("Approximate location is required before mocking can start.")
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag(PinMoverTestTags.FINISH_SETUP).performScrollTo().assertIsDisplayed()
-        assertTrue(
-            composeRule.onAllNodesWithTag(PinMoverTestTags.START).fetchSemanticsNodes().isEmpty(),
-        )
-    }
-
-    @Test
     fun revokedMockAppShowsRecoveryBanner() {
         DeviceSetup.makeReady()
         launch()
@@ -134,19 +114,9 @@ class SetupChecksTest {
     }
 
     @Test
-    fun notificationDenialIsAWarningAndDoesNotHideStart() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            DeviceSetup.makeReady()
-            launch()
-            composeRule.onNodeWithTag(PinMoverTestTags.START).performScrollTo().assertIsDisplayed()
-            return
-        }
+    fun readyHomeShowsStartWhenNotificationsAreAllowed() {
         DeviceSetup.makeReady()
-        scenario?.close()
-        DeviceSetup.revokeNotificationPermission()
         launch()
-        composeRule.onNodeWithTag(PinMoverTestTags.NOTIFICATION_BANNER).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Notifications are off. Stop still works from the app.").assertIsDisplayed()
         composeRule.onNodeWithTag(PinMoverTestTags.START).performScrollTo().assertIsDisplayed()
     }
 
@@ -172,6 +142,4 @@ class SetupChecksTest {
         composeRule.waitForIdle()
     }
 
-    private fun nodeExists(tag: String): Boolean =
-        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 }

@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "PinMover"
 include(":app")
 include(":locationclient")
+include(":setupcheck")

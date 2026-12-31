@@ -42,7 +42,7 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
 
       - name: Lint, unit tests, and assemble
-        run: ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest :setupcheck:assembleDebug :setupcheck:assembleDebugAndroidTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -69,6 +69,8 @@ jobs:
             app/build/reports/lint-results-debug.xml
             locationclient/build/reports/lint-results-debug.html
             locationclient/build/reports/lint-results-debug.xml
+            setupcheck/build/reports/lint-results-debug.html
+            setupcheck/build/reports/lint-results-debug.xml
           if-no-files-found: warn
 
   instrumented:
@@ -122,6 +124,8 @@ jobs:
             app/build/outputs/androidTest-results
             locationclient/build/reports/androidTests
             locationclient/build/outputs/androidTest-results
+            setupcheck/build/reports/androidTests
+            setupcheck/build/outputs/androidTest-results
           if-no-files-found: warn
 
       - name: Upload emulator screenshot

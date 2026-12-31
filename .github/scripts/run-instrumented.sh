@@ -43,8 +43,14 @@ grant_runtime_permissions
 select_mock_app
 ./gradlew --no-daemon :app:connectedDebugAndroidTest
 
-# connectedAndroidTest uninstalls the apps under test. Reinstall both packages
-# before the separate client proves that another UID can read the mock.
+# connectedAndroidTest uninstalls the apps under test. Reinstall PinMover, then
+# run the separate-UID setup revoke checks and the location client proof.
+./gradlew --no-daemon :app:installDebug :setupcheck:installDebug :setupcheck:installDebugAndroidTest
+enable_location
+grant_runtime_permissions
+select_mock_app
+./gradlew --no-daemon :setupcheck:connectedDebugAndroidTest
+
 ./gradlew --no-daemon :app:installDebug :locationclient:installDebug :locationclient:installDebugAndroidTest
 enable_location
 grant_runtime_permissions
