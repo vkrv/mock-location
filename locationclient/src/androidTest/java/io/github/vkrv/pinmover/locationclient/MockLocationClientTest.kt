@@ -154,8 +154,9 @@ class MockLocationClientTest {
             waitForPinMoverControl("pinmover_start") ||
                 device.wait(Until.hasObject(By.text("Start")), UI_TIMEOUT_MS),
         )
-        setCoordinateField("pinmover_latitude", MOCK_LAT_TEXT)
-        setCoordinateField("pinmover_longitude", MOCK_LON_TEXT)
+        setCoordinateField("pinmover_latitude", "Latitude", MOCK_LAT_TEXT)
+        setCoordinateField("pinmover_longitude", "Longitude", MOCK_LON_TEXT)
+        hideKeyboard()
         val start = findPinMoverObject("pinmover_start")
             ?: device.findObject(By.text("Start"))
         assertNotNull("Start button missing", start)
@@ -201,12 +202,22 @@ class MockLocationClientTest {
         device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), UI_TIMEOUT_MS)
     }
 
-    private fun setCoordinateField(tag: String, value: String) {
+    private fun setCoordinateField(tag: String, label: String, value: String) {
+        hideKeyboard()
+        waitForPinMoverControl(tag)
         val field = findPinMoverObject(tag)
+            ?: device.findObject(By.text(label))
+            ?: device.findObject(By.desc(label))
         assertNotNull("Missing field $tag", field)
         field!!.click()
         field.clear()
         field.text = value
+        hideKeyboard()
+    }
+
+    private fun hideKeyboard() {
+        shell("input keyevent 111")
+        device.waitForIdle()
     }
 
     private fun waitForPinMoverControl(tag: String): Boolean {

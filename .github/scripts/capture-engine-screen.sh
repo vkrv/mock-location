@@ -83,7 +83,12 @@ def tap(tag):
     x, y = bounds_center(node)
     subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
 
+def hide_keyboard():
+    subprocess.check_call(["adb", "shell", "input", "keyevent", "111"])
+    time.sleep(0.3)
+
 def type_into(tag, value):
+    hide_keyboard()
     tap(tag)
     time.sleep(0.3)
     subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_MOVE_END"])
@@ -91,6 +96,7 @@ def type_into(tag, value):
         subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_DEL"])
     # adb input text does not like some punctuation; coordinates here are plain decimals.
     subprocess.check_call(["adb", "shell", "input", "text", value])
+    hide_keyboard()
 
 type_into("pinmover_latitude", "48.8584")
 type_into("pinmover_longitude", "2.2945")
