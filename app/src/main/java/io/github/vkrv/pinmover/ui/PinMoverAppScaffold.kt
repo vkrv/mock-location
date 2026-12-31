@@ -46,7 +46,7 @@ fun PinMoverAppScaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (!hideNavigation && !wide) {
-                NavigationBar {
+                NavigationBar(modifier = Modifier.testTag(PinMoverTestTags.NAV_BAR)) {
                     HomeDestination.entries.forEach { item ->
                         NavigationBarItem(
                             selected = destination == item,
@@ -62,7 +62,7 @@ fun PinMoverAppScaffold(
     ) { innerPadding ->
         Row(modifier = Modifier.fillMaxSize()) {
             if (!hideNavigation && wide) {
-                NavigationRail {
+                NavigationRail(modifier = Modifier.testTag(PinMoverTestTags.NAV_RAIL)) {
                     HomeDestination.entries.forEach { item ->
                         NavigationRailItem(
                             selected = destination == item,

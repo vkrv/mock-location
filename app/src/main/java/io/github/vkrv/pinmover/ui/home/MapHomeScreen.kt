@@ -1,10 +1,6 @@
 package io.github.vkrv.pinmover.ui.home
 
 import android.provider.Settings
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.CoordinateFormatter
 import io.github.vkrv.pinmover.domain.GeoCoordinate
-import io.github.vkrv.pinmover.domain.PlaceSearchHit
 import io.github.vkrv.pinmover.domain.PlaceSearchOutcome
 import io.github.vkrv.pinmover.domain.SetupEvaluation
 import io.github.vkrv.pinmover.domain.SetupIssue
@@ -55,10 +50,8 @@ import io.github.vkrv.pinmover.ui.components.CoordinateEntrySheet
 import io.github.vkrv.pinmover.ui.components.MapSearchBar
 import io.github.vkrv.pinmover.ui.components.ReadinessBanner
 import io.github.vkrv.pinmover.ui.components.SelectedPinSheet
-import io.github.vkrv.pinmover.ui.components.SessionStatusChip
 import io.github.vkrv.pinmover.ui.map.PinMap
 import io.github.vkrv.pinmover.ui.search.PlaceSearchScreen
-import io.github.vkrv.pinmover.ui.theme.PinMoverExpressiveMotion
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -74,6 +67,10 @@ fun MapHomeScreen(
     onFinishSetup: () -> Unit,
     onFixIssue: (SetupIssue) -> Unit,
     onSearchVisible: (Boolean) -> Unit = {},
+    pinReloadNonce: Int = 0,
+    favorite: Boolean = false,
+    onToggleFavorite: (GeoCoordinate, String?) -> Unit = { _, _ -> },
+    onPinChanged: (GeoCoordinate?, String?) -> Unit = { _, _ -> },
 ) {
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
@@ -131,6 +128,7 @@ fun MapHomeScreen(
         cameraLon = coordinate.longitude
         cameraZoom = 14.0
         persist(coordinate, label)
+        onPinChanged(coordinate, label)
         if (reverse) {
             reverseJob?.cancel()
             reverseJob = scope.launch {
@@ -140,6 +138,7 @@ fun MapHomeScreen(
                 if (hit != null && pinLat == coordinate.latitude && pinLon == coordinate.longitude) {
                     placeLabel = hit.name
                     persist(coordinate, hit.name)
+                    onPinChanged(coordinate, hit.name)
                 }
             }
         }
@@ -166,6 +165,24 @@ fun MapHomeScreen(
 
     LaunchedEffect(searchOpen) {
         onSearchVisible(searchOpen)
+    }
+
+    LaunchedEffect(pinReloadNonce) {
+        if (pinReloadNonce == 0) return@LaunchedEffect
+        val restored = preferences.lastPin() ?: return@LaunchedEffect
+        pinLat = restored.latitude
+        pinLon = restored.longitude
+        placeLabel = preferences.lastLabel()
+        cameraLat = restored.latitude
+        cameraLon = restored.longitude
+        cameraZoom = 14.0
+        pendingLat = null
+        pendingLon = null
+        onPinChanged(restored, preferences.lastLabel())
+    }
+
+    LaunchedEffect(pinLat, pinLon, placeLabel) {
+        onPinChanged(pin, placeLabel)
     }
 
     if (searchOpen) {
@@ -328,33 +345,14 @@ fun MapHomeScreen(
                     )
                 }
             }
-            PinMoverExpressiveMotion {
-                AnimatedVisibility(
-                    visible = engineStatus is MockEngineStatus.Running,
-                    enter = fadeIn() + slideInVertically { it / 2 },
-                    exit = fadeOut(),
-                ) {
-                    val runningStatus = engineStatus as? MockEngineStatus.Running
-                    val chipDescription = stringResource(R.string.status_chip_running)
-                    SessionStatusChip(
-                        text = stringResource(
-                            R.string.status_chip_running_at,
-                            runningStatus?.let { CoordinateFormatter.formatPair(it.coordinate) }.orEmpty(),
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics {
-                                contentDescription = chipDescription
-                            },
-                    )
-                }
-            }
             SelectedPinSheet(
                 pin = pin,
                 placeLabel = placeLabel,
                 engineStatus = engineStatus,
                 setupReady = evaluation.ready,
                 pendingMove = pendingMove,
+                favorite = favorite,
+                onToggleFavorite = { pin?.let { onToggleFavorite(it, placeLabel) } },
                 onStart = { pin?.let(onStart) },
                 onStop = onStop,
                 onFinishSetup = onFinishSetup,

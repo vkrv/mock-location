@@ -211,7 +211,10 @@ fun PinMap(
         val map = mapRef ?: return@LaunchedEffect
         styleReady = false
         pinScreen = null
-        map.setStyle(Style.Builder().fromUri(styleUrl)) {
+        map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
+            if (darkTheme) {
+                DarkMapStyle.apply(style)
+            }
             styleReady = true
             map.uiSettings.isAttributionEnabled = true
             updatePinScreen()

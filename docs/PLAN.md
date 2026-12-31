@@ -54,6 +54,12 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 4 coordinate sheet keys | Tests and design-QA leave the IME up, or clear focus on Confirm. They do not send Back or Escape while the sheet is open | API 29 treats both keys as dismiss, which hides Confirm and the parser error. |
 | Step 4 map pin | The selected pin is a Compose overlay projected from the MapLibre camera | MapLibre annotation markers did not paint on the CI OpenGL/SwiftShader TextureView path, so the map home had coordinates without a visible pin. |
 | Step 4 pin sheet font scale | The pin sheet content max height grows with font scale | DESIGN.md requires the sheet to grow at 200% so status text is not clipped while Start stays visible. |
+| Step 5 places storage | Room database `pinmover_places.db`, local only, schema exported, no destructive fallback | Favorites and history need query, order, cap, and migration-safe persistence. DataStore is a poorer fit for 100 history rows and search. |
+| Step 5 history | Record a place when a mock session starts. Newest first, cap 100, collapse consecutive duplicate coordinates | Matches DESIGN.md section 4.5. |
+| Step 5 last pin | Keep the step 4 last-pin record, and restore it after activity or process restart | Lexa-style reopen on the last pin. Favorites stay a separate explicit save. |
+| Step 5 dark map | Keep OpenFreeMap `dark`, then raise water, road, building, and label contrast in MapLibre paint overrides | The stock dark style paints roads near `#181818` on `#0C0C0C`, so streets disappear. Overrides stay dark and keep the documented style URL. |
+| Step 5 live status | Put the running "Mock location on" chip in the pin sheet header | DESIGN.md 4.2 asks for a live chip. A separate strip above the sheet looked detached. |
+| Step 5 compact QA | After the API 36 design-QA pass, capture a 1080x2400 @ 420 dpi set and assert the bottom bar | Real phones are compact width. CI must show bottom navigation, not the rail. |
 | Step 3 dark capture hook | Debug builds accept `pinmover_night_mode=yes/no` on launch | The API 29 Google APIs emulator reports `Night mode: no` after `cmd uimode night yes`, so CI forces the Compose theme for dark screenshots and checks pixel luminance. Release builds ignore the extra. |
 | Step 3 location-off dialog | Instrumented tests dismiss Play services `LocationOffWarningActivity` | API 36 shows that dialog when PinMover opens with device location off, which otherwise hides the blocked-home banner. |
 | Step 3 Stop contrast | Light brand Stop uses `#9A4E28` with sand text when secondary/onSecondary is below 4.5:1 | DESIGN.md lists copper `#C46B3A` with sand `#F4F1EA`, which measures 3.38:1. Dark brand and dynamic color already meet 4.5:1, so they keep the theme secondary. |
@@ -194,6 +200,7 @@ Verification:
 - Unit tests for save, rename, delete, and history order.
 - Instrumented test: process restart keeps local places.
 - Design-QA gate screenshots for empty and populated lists.
+- Instrumented test: starting mocking from a favorite updates the separate location client.
 
 ### 6. Routes
 

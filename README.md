@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 4 of [docs/PLAN.md](docs/PLAN.md) replaces the temporary coordinate home with a MapLibre map, Photon search, and coordinate entry. Mocking still uses the step 2 engine and does not depend on map tiles or search.
+Step 5 of [docs/PLAN.md](docs/PLAN.md) adds local favorites and history. Places stay on device. Choosing a saved place selects the pin on Map; Start still begins the mock session.
 
 ## Requirements
 
@@ -33,7 +33,7 @@ adb shell appops set io.github.vkrv.pinmover android:mock_location allow
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The separate client APK is `locationclient/build/outputs/apk/debug/locationclient-debug.apk`.
 
-CI uploads design-QA screenshots as `design-qa-api-29` and `design-qa-api-36`.
+CI uploads design-QA screenshots as `design-qa-api-29` and `design-qa-api-36`, plus a compact-width set `design-qa-compact-api-36`.
 
 ## Project layout
 

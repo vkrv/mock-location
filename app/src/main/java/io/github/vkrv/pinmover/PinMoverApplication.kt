@@ -2,6 +2,8 @@ package io.github.vkrv.pinmover
 
 import android.app.Application
 import android.util.Log
+import io.github.vkrv.pinmover.data.PlacesDatabase
+import io.github.vkrv.pinmover.data.PlacesRepository
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.MockLocationEngine
@@ -14,9 +16,13 @@ import io.github.vkrv.pinmover.map.MapHttp
  * start mocking again; step 8 owns restore-after-death UX.
  */
 class PinMoverApplication : Application() {
+    lateinit var placesRepository: PlacesRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
         MapHttp.install(this)
+        placesRepository = PlacesRepository(PlacesDatabase.get(this).placesDao())
         val session = MockSessionStore(this)
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting
@@ -37,5 +43,14 @@ class PinMoverApplication : Application() {
 
     companion object {
         private const val TAG = "PinMoverApp"
+
+        fun repository(context: android.content.Context): PlacesRepository {
+            val app = context.applicationContext
+            return if (app is PinMoverApplication) {
+                app.placesRepository
+            } else {
+                PlacesRepository(PlacesDatabase.get(app).placesDao())
+            }
+        }
     }
 }
