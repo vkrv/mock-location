@@ -224,8 +224,8 @@ GPX import uses the system document picker. Accept GPX tracks and routes. Invali
 
 Playback sheet on Map:
 
-- Progress: waypoint index, distance remaining, current speed.
-- Pause / Resume, Stop and restore.
+- Progress: waypoint index, distance remaining, current speed, and a scrubber along the route.
+- Transport controls: Rewind, Pause / Resume, Fast-forward, Stop and restore. Same semantics as the floating playback widget (section 4.7.1).
 - Looping shows a loop count.
 
 Empty routes: "Save a route or import a GPX file."
@@ -240,6 +240,20 @@ Optional overlay, requested only when the user turns the joystick on.
 - Opacity and size live in Settings, with a live preview.
 - If overlay permission is missing, the joystick entry point explains why and opens the system overlay settings. Denial leaves fixed-pin and route mocking fully usable.
 - The overlay uses PinMover colors, not a game HUD. No ads, no "hide mock" control.
+
+#### 4.7.1 Floating playback widget
+
+Owner requirement (31 Dec 2026): while a route plays, users control playback from a floating widget over any app, without returning to PinMover.
+
+- Shown automatically when route playback starts, if overlay permission is granted and the setting "Show playback controls over other apps" is on (default on). Uses the same overlay permission flow as the joystick; denial leaves the in-app playback sheet and the notification fully usable.
+- Expanded layout: a pill, 56 dp tall, with Rewind, Pause/Resume (center, largest), Fast-forward, and a playback speed chip (0.5x, 1x, 2x, 4x). A thin progress bar under the buttons shows route progress; a small label shows the current multiplier when not 1x.
+- Rewind / Fast-forward semantics: a tap seeks 30 seconds of route time back or forward along the polyline; press-and-hold plays continuously in that direction at 4x until release, then returns to the previous state (playing or paused). Seeking clamps at the route start and end; with Loop on, fast-forward past the end wraps.
+- Pause holds the mock at the current point (the engine keeps emitting the same coordinate at 1 Hz, so the location never snaps back). Resume continues from there. Stop is not on the widget: it lives in the notification, the app, and the tile, so it is never hit by accident. A long press on the drag handle offers "Stop and restore" with an undo-free confirm.
+- Drag to move; snaps to the nearest screen edge; position is remembered. Collapse to a 48 dp puck showing a play or pause glyph; tap the puck to expand. Close hides the widget without stopping playback; the notification shows a "Show controls" action to bring it back.
+- When the joystick and the playback widget would both show, the joystick takes over (manual control pauses the route) and the widget shows Resume route.
+- The notification mirrors the controls: Rewind, Pause/Resume, Fast-forward actions while a route plays (Stop stays as the content action on the session notification).
+- Accessibility: every control has a content description and a 48 dp target; TalkBack announces state changes ("Paused at 42 percent"). Respect reduced-motion for snapping animations.
+- Engine contract: a `PlaybackController` with play, pause, resume, seekBy(seconds), setRate(multiplier), and holdScan(direction) that the app UI, overlay, and notification all call; the overlay never talks to providers directly.
 
 ### 4.8 Quick Settings tile
 
@@ -440,7 +454,7 @@ Tablets: the expanded layout is required before Play tablet screenshots. Touch t
 
 ## 10. Map provider
 
-Decision: **MapLibre Native for Android, rendered with OpenFreeMap vector styles.** No API key. No billing account.
+Decision: **MapLibre Native for Android, rendered with OpenFreeMap vector styles built from OpenStreetMap data.** No API key. No billing account. Owner confirmed on 31 Dec 2026: OpenStreetMap maps with no key.
 
 | Option | Key or billing | Published-app terms | Why it wins or loses |
 | --- | --- | --- | --- |
