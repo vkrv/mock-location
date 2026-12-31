@@ -89,7 +89,7 @@ fun RouteEditorScreen(
     var tilesFailed by rememberSaveable { mutableStateOf(false) }
     var coordinateOpen by rememberSaveable { mutableStateOf(false) }
     val camera = waypoints.firstOrNull() ?: GeoCoordinate(48.8584, 2.2945)
-    val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.46f).dp
+    val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.58f).dp
 
     fun snapshot() = waypoints.toList()
 
@@ -326,7 +326,7 @@ private fun ToggleRow(
             Text(text = label, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = body,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

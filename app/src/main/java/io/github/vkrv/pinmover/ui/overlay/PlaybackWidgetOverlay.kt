@@ -160,7 +160,7 @@ private fun WidgetPill(
         modifier = Modifier
             .widthIn(min = 280.dp, max = 340.dp)
             .testTag(PinMoverTestTags.WIDGET),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 8.dp,
         tonalElevation = 3.dp,
@@ -276,13 +276,6 @@ private fun WidgetPill(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
                 )
-            } else if (state.showRateLabel) {
-                Text(
-                    text = stringResource(R.string.playback_rate, formatRate(state.rate)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -306,6 +299,7 @@ private fun WidgetPill(
                     Icon(
                         Icons.Rounded.UnfoldLess,
                         contentDescription = stringResource(R.string.widget_collapse),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
                 IconButton(
@@ -317,6 +311,7 @@ private fun WidgetPill(
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.widget_close),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -385,6 +380,3 @@ private fun ScanControl(
         icon()
     }
 }
-
-private fun formatRate(rate: Double): String =
-    if (rate == rate.toInt().toDouble()) "${rate.toInt()}x" else "${rate}x"
