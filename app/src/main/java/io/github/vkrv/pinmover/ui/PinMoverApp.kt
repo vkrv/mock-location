@@ -2,71 +2,64 @@ package io.github.vkrv.pinmover.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.location.LocationManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.CoordinateError
-import io.github.vkrv.pinmover.domain.CoordinateFormatter
 import io.github.vkrv.pinmover.domain.CoordinateParseResult
 import io.github.vkrv.pinmover.domain.CoordinateParser
 import io.github.vkrv.pinmover.domain.GeoCoordinate
+import io.github.vkrv.pinmover.domain.SetupEvaluator
+import io.github.vkrv.pinmover.domain.SetupIssue
+import io.github.vkrv.pinmover.domain.SetupStep
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.service.MockLocationService
+import io.github.vkrv.pinmover.setup.AndroidSetupChecker
+import io.github.vkrv.pinmover.setup.SetupIntents
+import io.github.vkrv.pinmover.setup.SetupPreferences
+import io.github.vkrv.pinmover.ui.home.EngineHomeScreen
+import io.github.vkrv.pinmover.ui.setup.GuidedSetupScreen
 
-object PinMoverTestTags {
-    const val TITLE = "pinmover_title"
-    const val PURPOSE = "pinmover_purpose"
-    const val LATITUDE = "pinmover_latitude"
-    const val LONGITUDE = "pinmover_longitude"
-    const val START = "pinmover_start"
-    const val STOP = "pinmover_stop"
-    const val STATUS = "pinmover_status"
-    const val RESULT = "pinmover_result"
+private enum class AppGate {
+    Setup,
+    Home,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PinMoverApp() {
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    val preferences = remember { SetupPreferences(context) }
+    val checker = remember { AndroidSetupChecker(context, preferences) }
+
+    var facts by remember { mutableStateOf(checker.snapshot(activity)) }
+    var evaluation by remember { mutableStateOf(SetupEvaluator.evaluate(facts)) }
+    var gate by rememberSaveable { mutableStateOf(initialGate(preferences, evaluation).name) }
+    var setupStep by rememberSaveable { mutableStateOf(initialStep(preferences, evaluation).name) }
+    var intentFailed by rememberSaveable { mutableStateOf(false) }
+    var mockAppRevoked by rememberSaveable { mutableStateOf(false) }
+
     var latitude by rememberSaveable { mutableStateOf("") }
     var longitude by rememberSaveable { mutableStateOf("") }
     var resultMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -74,9 +67,6 @@ fun PinMoverApp() {
     var pendingStart by rememberSaveable { mutableStateOf(false) }
 
     val engineStatus by MockEngineStore.status.collectAsStateWithLifecycle()
-    val mockingActive = engineStatus is MockEngineStatus.Running ||
-        engineStatus is MockEngineStatus.Starting ||
-        engineStatus is MockEngineStatus.Stopping
 
     val emptyMessage = stringResource(R.string.error_empty)
     val notANumberMessage = stringResource(R.string.error_not_a_number)
@@ -84,6 +74,52 @@ fun PinMoverApp() {
     val longitudeRangeMessage = stringResource(R.string.error_longitude_range)
     val permissionDeniedMessage = stringResource(R.string.error_location_permission)
     val locationDisabledMessage = stringResource(R.string.error_location_disabled)
+    val blockedStartMessage = stringResource(R.string.home_blocked_start)
+
+    fun refreshSetup() {
+        val previousMockSelected = facts.mockLocationAppSelected
+        facts = checker.snapshot(activity)
+        evaluation = SetupEvaluator.evaluate(facts)
+        if (previousMockSelected && !facts.mockLocationAppSelected) {
+            mockAppRevoked = true
+        }
+        if (facts.mockLocationAppSelected) {
+            mockAppRevoked = false
+        }
+        intentFailed = false
+        val currentStep = SetupStep.valueOf(setupStep)
+        if (gate == AppGate.Setup.name &&
+            currentStep != SetupStep.Welcome &&
+            currentStep != SetupStep.Ready &&
+            SetupEvaluator.isComplete(currentStep, facts)
+        ) {
+            setupStep = SetupEvaluator.skipCompleted(currentStep, facts).name
+        }
+        if (evaluation.ready && !preferences.flowFinished && preferences.welcomeSeen) {
+            setupStep = SetupStep.Ready.name
+        }
+        if (evaluation.ready && preferences.flowFinished) {
+            gate = AppGate.Home.name
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshSetup()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(engineStatus) {
+        if (engineStatus is MockEngineStatus.BlockedNotMockApp) {
+            mockAppRevoked = true
+            refreshSetup()
+        }
+    }
 
     fun parseOrError(): GeoCoordinate? {
         return when (val parsed = CoordinateParser.parse(latitude, longitude)) {
@@ -106,8 +142,15 @@ fun PinMoverApp() {
     }
 
     fun startEngine(coordinate: GeoCoordinate) {
-        val locationManager = context.getSystemService(LocationManager::class.java)
-        if (locationManager != null && !isDeviceLocationEnabled(locationManager)) {
+        refreshSetup()
+        if (!evaluation.ready) {
+            resultIsError = true
+            resultMessage = blockedStartMessage
+            gate = AppGate.Setup.name
+            setupStep = evaluation.firstIncompleteStep.name
+            return
+        }
+        if (!facts.deviceLocationEnabled) {
             resultIsError = true
             resultMessage = locationDisabledMessage
             return
@@ -118,6 +161,11 @@ fun PinMoverApp() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
+        preferences.locationPermissionRequested = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            preferences.notificationPermissionRequested = true
+        }
+        refreshSetup()
         val locationGranted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
             ContextCompat.checkSelfPermission(
                 context,
@@ -160,149 +208,104 @@ fun PinMoverApp() {
         }
     }
 
-    Scaffold(
+    fun openSetup(step: SetupStep) {
+        gate = AppGate.Setup.name
+        setupStep = step.name
+        preferences.markWelcomeSeen()
+    }
+
+    fun handleFix(issue: SetupIssue) {
+        when (issue) {
+            SetupIssue.DeveloperOptionsUnavailable -> openSetup(SetupStep.DeveloperOptions)
+            SetupIssue.DeveloperOptionsOff -> {
+                if (!SetupIntents.launch(context, SetupIntents.aboutPhone())) {
+                    openSetup(SetupStep.DeveloperOptions)
+                }
+            }
+            SetupIssue.MockMarkerMissing,
+            SetupIssue.MockAppNotSelected,
+            -> {
+                if (!facts.developerOptionsReachable ||
+                    !SetupIntents.launch(context, SetupIntents.developerOptions())
+                ) {
+                    openSetup(SetupStep.MockLocationApp)
+                }
+            }
+            SetupIssue.LocationPermissionDenied -> openSetup(SetupStep.LocationPermission)
+            SetupIssue.LocationPermissionPermanentlyDenied -> {
+                SetupIntents.launch(context, SetupIntents.appDetails(context.packageName))
+            }
+            SetupIssue.DeviceLocationOff -> {
+                SetupIntents.launch(context, SetupIntents.locationSource())
+            }
+            SetupIssue.NotificationsDenied -> {
+                SetupIntents.launch(context, SetupIntents.appNotifications(context.packageName))
+            }
+        }
+    }
+
+    androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        modifier = Modifier.testTag(PinMoverTestTags.TITLE),
-                    )
+    ) {
+        if (gate == AppGate.Setup.name) {
+            GuidedSetupScreen(
+                step = SetupStep.valueOf(setupStep),
+                facts = facts,
+                evaluation = evaluation,
+                preferences = preferences,
+                onStepChange = { setupStep = it.name },
+                onFinished = {
+                    refreshSetup()
+                    gate = AppGate.Home.name
                 },
+                onRefresh = { refreshSetup() },
+                intentFailed = intentFailed,
+                onIntentFailed = { intentFailed = true },
             )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.purpose),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.testTag(PinMoverTestTags.PURPOSE),
-            )
-            Text(
-                text = stringResource(R.string.step_notice),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.status_heading),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = statusText(engineStatus),
-                        modifier = Modifier.testTag(PinMoverTestTags.STATUS),
-                    )
-                }
-            }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.coordinate_heading),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    OutlinedTextField(
-                        value = latitude,
-                        onValueChange = { latitude = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(PinMoverTestTags.LATITUDE),
-                        label = { Text(stringResource(R.string.latitude_label)) },
-                        singleLine = true,
-                        enabled = !mockingActive,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
-                    OutlinedTextField(
-                        value = longitude,
-                        onValueChange = { longitude = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(PinMoverTestTags.LONGITUDE),
-                        label = { Text(stringResource(R.string.longitude_label)) },
-                        singleLine = true,
-                        enabled = !mockingActive,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = {
-                                if (parseOrError() != null) {
-                                    requestPermissionsThenStart()
-                                }
-                            },
-                            enabled = !mockingActive,
-                            modifier = Modifier.testTag(PinMoverTestTags.START),
-                        ) {
-                            Text(stringResource(R.string.start_mocking))
-                        }
-                        OutlinedButton(
-                            onClick = { MockLocationService.stop(context) },
-                            enabled = engineStatus is MockEngineStatus.Running ||
-                                engineStatus is MockEngineStatus.Starting,
-                            modifier = Modifier.testTag(PinMoverTestTags.STOP),
-                        ) {
-                            Text(stringResource(R.string.stop_mocking))
+        } else {
+            EngineHomeScreen(
+                latitude = latitude,
+                longitude = longitude,
+                onLatitudeChange = { latitude = it },
+                onLongitudeChange = { longitude = it },
+                resultMessage = resultMessage,
+                resultIsError = resultIsError,
+                engineStatus = engineStatus,
+                evaluation = evaluation,
+                mockAppRevoked = mockAppRevoked || engineStatus is MockEngineStatus.BlockedNotMockApp,
+                onStart = {
+                    if (parseOrError() != null) {
+                        if (!evaluation.ready) {
+                            resultIsError = true
+                            resultMessage = blockedStartMessage
+                            openSetup(evaluation.firstIncompleteStep)
+                        } else {
+                            requestPermissionsThenStart()
                         }
                     }
-                    resultMessage?.let { message ->
-                        Text(
-                            text = message,
-                            color = if (resultIsError) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            modifier = Modifier.testTag(PinMoverTestTags.RESULT),
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+                },
+                onStop = { MockLocationService.stop(context) },
+                onFinishSetup = { openSetup(evaluation.firstIncompleteStep) },
+                onFixIssue = ::handleFix,
+            )
         }
     }
 }
 
-private fun isDeviceLocationEnabled(locationManager: LocationManager): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        locationManager.isLocationEnabled
-    } else {
-        locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-            locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+private fun initialGate(preferences: SetupPreferences, evaluation: io.github.vkrv.pinmover.domain.SetupEvaluation): AppGate {
+    if (evaluation.ready) {
+        preferences.markFlowFinished()
+        return AppGate.Home
     }
+    if (preferences.flowFinished) {
+        return AppGate.Home
+    }
+    return AppGate.Setup
+}
 
-@Composable
-private fun statusText(status: MockEngineStatus): String = when (status) {
-    MockEngineStatus.Idle -> stringResource(R.string.status_idle)
-    is MockEngineStatus.Starting -> stringResource(
-        R.string.status_starting,
-        CoordinateFormatter.formatPair(status.coordinate),
-    )
-    is MockEngineStatus.Running -> {
-        val pair = CoordinateFormatter.formatPair(status.coordinate)
-        if (status.fusedMockActive) {
-            stringResource(R.string.status_running_fused, pair)
-        } else {
-            stringResource(R.string.status_running_providers, pair)
-        }
-    }
-    MockEngineStatus.Stopping -> stringResource(R.string.status_stopping)
-    MockEngineStatus.BlockedNotMockApp -> stringResource(R.string.status_blocked_mock_app)
-    is MockEngineStatus.Failed -> stringResource(R.string.status_failed, status.message)
+private fun initialStep(preferences: SetupPreferences, evaluation: io.github.vkrv.pinmover.domain.SetupEvaluation): SetupStep {
+    if (!preferences.welcomeSeen) return SetupStep.Welcome
+    return evaluation.firstIncompleteStep
 }

@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 2 of [docs/PLAN.md](docs/PLAN.md) adds the mock location engine: a user-started foreground service feeds a fixed coordinate to official test providers and fused mock mode, then restores the real location on stop.
+Step 3 of [docs/PLAN.md](docs/PLAN.md) adds guided setup and the PinMover visual system. The app checks Developer options, mock-location app selection, coarse location, device location, and notifications, then opens the matching Settings screen. The step 2 engine still starts a fixed mock after setup is ready.
 
 ## Requirements
 
@@ -32,6 +32,8 @@ adb shell appops set io.github.vkrv.pinmover android:mock_location allow
 ```
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The separate client APK is `locationclient/build/outputs/apk/debug/locationclient-debug.apk`.
+
+CI uploads design-QA screenshots as `design-qa-api-29` and `design-qa-api-36`.
 
 ## Project layout
 

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Minimal UiAutomator driver for PinMover screenshot capture."""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], text=True)
+
+
+def dump_ui():
+    subprocess.check_call(
+        ["adb", "shell", "uiautomator", "dump", "/sdcard/uidump.xml"],
+        stdout=subprocess.DEVNULL,
+    )
+    xml = subprocess.check_output(["adb", "exec-out", "cat", "/sdcard/uidump.xml"])
+    return ET.fromstring(xml)
+
+
+def bounds_center(node):
+    match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+    if not match:
+        raise RuntimeError(f"missing bounds for {node.attrib}")
+    left, top, right, bottom = map(int, match.groups())
+    return (left + right) // 2, (top + bottom) // 2
+
+
+def find_node(root, tag=None, text=None):
+    for node in root.iter("node"):
+        resource_id = node.attrib.get("resource-id", "")
+        if tag and (
+            resource_id == tag
+            or resource_id.endswith("/" + tag)
+            or resource_id.endswith(":" + tag)
+            or node.attrib.get("content-desc") == tag
+        ):
+            return node
+        if text and node.attrib.get("text") == text:
+            return node
+    return None
+
+
+def wait_for(tag=None, text=None, timeout=20):
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        last = dump_ui()
+        node = find_node(last, tag=tag, text=text)
+        if node is not None:
+            return node
+        time.sleep(0.4)
+    raise RuntimeError(f"UI node tag={tag} text={text} not found")
+
+
+def exists(tag=None, text=None):
+    return find_node(dump_ui(), tag=tag, text=text) is not None
+
+
+def tap(tag=None, text=None):
+    node = wait_for(tag=tag, text=text)
+    x, y = bounds_center(node)
+    subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
+    time.sleep(0.4)
+
+
+def swipe_up():
+    subprocess.check_call(["adb", "shell", "input", "swipe", "360", "1000", "360", "400", "200"])
+    time.sleep(0.3)
+
+
+def type_into(tag, value):
+    tap(tag=tag)
+    time.sleep(0.2)
+    subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_MOVE_END"])
+    for _ in range(16):
+        subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_DEL"])
+    subprocess.check_call(["adb", "shell", "input", "text", value])
+    subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
+    time.sleep(0.3)
+
+
+def screenshot(path):
+    png = subprocess.check_output(["adb", "exec-out", "screencap", "-p"])
+    if not png:
+        raise RuntimeError(f"empty screenshot for {path}")
+    with open(path, "wb") as handle:
+        handle.write(png)
+    print(f"Wrote {path}")
+
+
+def launch():
+    subprocess.check_call(
+        ["adb", "shell", "am", "start", "-W", "-n", "io.github.vkrv.pinmover/.MainActivity"]
+    )
+    time.sleep(1.2)
+
+
+def force_stop():
+    subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
+    time.sleep(0.4)
+
+
+if __name__ == "__main__":
+    print("ui-driver is a library", file=sys.stderr)

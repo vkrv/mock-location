@@ -131,3 +131,11 @@ jobs:
           name: screenshot-api-${{ matrix.api-level }}
           path: screenshot-api-${{ matrix.api-level }}.png
           if-no-files-found: error
+
+      - name: Upload design-QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-qa-api-${{ matrix.api-level }}
+          path: screenshots-api-${{ matrix.api-level }}/*.png
+          if-no-files-found: error

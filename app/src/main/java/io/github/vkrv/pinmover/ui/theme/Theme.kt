@@ -2,39 +2,22 @@ package io.github.vkrv.pinmover.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalContext
 
-private val LightColors = lightColorScheme(
-    primary = Teal,
-    onPrimary = Sand,
-    primaryContainer = LightPrimaryContainer,
-    onPrimaryContainer = Ink,
-    secondary = Copper,
-    onSecondary = Sand,
-    background = Sand,
-    onBackground = Ink,
-    surface = Sand,
-    onSurface = Ink,
-)
-
-private val DarkColors = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = Ink,
-    primaryContainer = TealDark,
-    onPrimaryContainer = Sand,
-    secondary = Copper,
-    onSecondary = Ink,
-    background = SandDark,
-    onBackground = Sand,
-    surface = SandDark,
-    onSurface = Sand,
-)
+object PinMoverThemeTokens {
+    val spacing: PinMoverSpacing
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPinMoverSpacing.current
+}
 
 @Composable
 fun PinMoverTheme(
@@ -47,12 +30,28 @@ fun PinMoverTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColors
-        else -> LightColors
+        darkTheme -> PinMoverDarkColors
+        else -> PinMoverLightColors
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
+    CompositionLocalProvider(LocalPinMoverSpacing provides PinMoverSpacing()) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.standard(),
+            shapes = PinMoverShapes,
+            typography = PinMoverTypography,
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun PinMoverExpressiveMotion(content: @Composable () -> Unit) {
+    MaterialExpressiveTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
         content = content,
     )
 }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,13 @@ class MainActivityTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun prepareReadyDevice() {
+        DeviceSetup.makeReady()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+    }
 
     @Test
     fun firstScreenShowsPinMoverNameAndEngineControls() {
