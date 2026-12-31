@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterCenterFocus
@@ -203,45 +204,64 @@ fun MapHomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        if (tilesFailed) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = spacing.lg)
-                    .padding(top = spacing.xl, bottom = 280.dp)
-                    .testTag(PinMoverTestTags.MAP_FALLBACK),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.map_unavailable_title),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                )
-                Text(
-                    text = stringResource(R.string.map_unavailable_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = spacing.sm),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag(
+                    if (tilesFailed) {
+                        PinMoverTestTags.MAP_FALLBACK
+                    } else {
+                        PinMoverTestTags.MAP
+                    },
+                ),
+        ) {
+            if (tilesFailed) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = spacing.lg)
+                        .padding(top = spacing.xl, bottom = 280.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.map_unavailable_title),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                    )
+                    Text(
+                        text = stringResource(R.string.map_unavailable_body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = spacing.sm),
+                    )
+                }
+            } else {
+                PinMap(
+                    darkTheme = darkTheme,
+                    selectedPin = pin,
+                    cameraTarget = GeoCoordinate(cameraLat, cameraLon),
+                    cameraZoom = cameraZoom,
+                    recenterNonce = recenterNonce,
+                    reducedMotion = reducedMotion,
+                    onMapClick = { coordinate -> applyPin(coordinate, null, reverse = true) },
+                    onMapLongClick = { coordinate -> applyPin(coordinate, null, reverse = true) },
+                    onTilesFailed = { tilesFailed = true },
+                    onTilesReady = {
+                        tilesReady = true
+                        tilesFailed = false
+                    },
+                    mapContentDescription = pin?.let {
+                        stringResource(R.string.map_content_description, CoordinateFormatter.formatPair(it))
+                    } ?: stringResource(R.string.map_content_description_empty),
                 )
             }
-        } else {
-            PinMap(
-                darkTheme = darkTheme,
-                selectedPin = pin,
-                cameraTarget = GeoCoordinate(cameraLat, cameraLon),
-                cameraZoom = cameraZoom,
-                recenterNonce = recenterNonce,
-                reducedMotion = reducedMotion,
-                onMapClick = { coordinate -> applyPin(coordinate, null, reverse = true) },
-                onMapLongClick = { coordinate -> applyPin(coordinate, null, reverse = true) },
-                onTilesFailed = { tilesFailed = true },
-                onTilesReady = {
-                    tilesReady = true
-                    tilesFailed = false
-                },
-                mapContentDescription = pin?.let {
-                    stringResource(R.string.map_content_description, CoordinateFormatter.formatPair(it))
-                } ?: stringResource(R.string.map_content_description_empty),
-            )
+            if (tilesReady && !tilesFailed) {
+                Box(
+                    modifier = Modifier
+                        .size(1.dp)
+                        .testTag(PinMoverTestTags.MAP_READY)
+                        .semantics { contentDescription = PinMoverTestTags.MAP_READY },
+                )
+            }
         }
 
         Column(

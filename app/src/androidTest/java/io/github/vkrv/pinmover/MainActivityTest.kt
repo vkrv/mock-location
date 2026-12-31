@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
@@ -50,7 +51,12 @@ class MainActivityTest {
         composeRule.onNodeWithTag(PinMoverTestTags.LATITUDE).performTextReplacement("north")
         composeRule.onNodeWithTag(PinMoverTestTags.LONGITUDE).performTextReplacement("10")
         composeRule.onNodeWithTag(PinMoverTestTags.CONFIRM_COORDINATES).performClick()
-        composeRule.onNodeWithTag(PinMoverTestTags.RESULT).assertIsDisplayed()
+        composeRule.waitUntil(5_000) {
+            runCatching {
+                composeRule.onNodeWithTag(PinMoverTestTags.RESULT).performScrollTo().assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
         composeRule.onNodeWithText("Use decimal degrees, for example 37.7749 and -122.4194.")
             .assertIsDisplayed()
     }

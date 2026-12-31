@@ -31,12 +31,12 @@ fun WelcomeBrandMark(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(168.dp)
+            .height(220.dp)
             .testTag(PinMoverTestTags.SETUP_ILLUSTRATION)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(148.dp)) {
+        Canvas(modifier = Modifier.size(196.dp)) {
             val radius = size.minDimension / 2f
             drawCircle(color = track, radius = radius)
             drawCircle(color = teal, radius = radius * 0.78f)

@@ -71,10 +71,10 @@ fun SetupStepScaffold(
             .testTag(stepTag),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
-                title = { },
-                navigationIcon = {
-                    if (onBack != null) {
+            if (onBack != null) {
+                TopAppBar(
+                    title = { },
+                    navigationIcon = {
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier
@@ -86,12 +86,12 @@ fun SetupStepScaffold(
                                 contentDescription = stringResource(R.string.setup_back),
                             )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-            )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
+            }
         },
         bottomBar = {
             Column(

@@ -200,22 +200,29 @@ def shot(name, wait=0.8):
     time.sleep(wait)
     ui.screenshot(f"{out_dir}/{name}-{variant}.png")
 
-def wait_for_map_or_fallback(timeout=16):
+def wait_for_map_or_fallback(timeout=20):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        if ui.exists(tag="pinmover_map_fallback") or ui.exists(tag="pinmover_map"):
+        if (
+            ui.exists(tag="pinmover_map_fallback")
+            or ui.exists(tag="pinmover_map_ready")
+            or ui.exists(tag="pinmover_map")
+        ):
             return
         time.sleep(0.4)
-    raise RuntimeError("Map home did not appear")
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map home did not appear texts={texts[:20]} ids={ids[:30]}")
 
 ui.force_stop()
 ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_search")
 wait_for_map_or_fallback()
 # Give vector tiles time to paint when the network can reach OpenFreeMap.
-deadline = time.time() + 14
+deadline = time.time() + 16
 while time.time() < deadline:
-    if ui.exists(tag="pinmover_map_fallback"):
+    if ui.exists(tag="pinmover_map_fallback") or ui.exists(tag="pinmover_map_ready"):
         break
     time.sleep(0.5)
 time.sleep(2)
