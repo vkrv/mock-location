@@ -467,6 +467,13 @@ PY
 
   # Step 7 overlays, rationale, tile, and revised editor.
   ./gradlew --no-daemon :locationclient:installDebug
+  # Reinstall clears runtime grants. ClientActivity now asks for location so the
+  # Play demo can show the received coordinate; grant it before launching.
+  adb shell pm grant com.rzr2.pinmover.locationclient android.permission.ACCESS_FINE_LOCATION || true
+  adb shell pm grant com.rzr2.pinmover.locationclient android.permission.ACCESS_COARSE_LOCATION || true
+  if [ "$API_MAJOR" -ge 29 ]; then
+    adb shell pm grant com.rzr2.pinmover.locationclient android.permission.ACCESS_BACKGROUND_LOCATION || true
+  fi
   adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow || true
   python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
 import importlib.util

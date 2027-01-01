@@ -111,6 +111,7 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 9 notification action click | Overlay client tests click the shade action node, then retry if the tap opened PinMover. Pause waits until a mock fix reports near-zero speed. | Minified QA on API 36 found Pause, then a coordinate tap launched MainActivity and playback kept feeding 13 m/s. |
 | Step 9 applicationId | applicationId, namespace, and Kotlin packages are `com.rzr2.pinmover`. Companion test APKs are `com.rzr2.pinmover.locationclient` and `com.rzr2.pinmover.setupcheck`. | Owner decision before the first Play upload. The owner's domain is `rzr2.com`. |
 | FGS demo video | `.github/workflows/fgs-demo.yml` records the Play location-FGS demo on an API 36 Google APIs emulator from the minified `qa` build. The hosted copy is `site/assets/fgs-demo.mp4`, played at `https://pinmover.rzr2.com/demo`. | Play requires a video that shows Start, background operation, the ongoing notification, and Stop. |
+| FGS demo client grants | Design-QA grants `:locationclient` location permission after reinstalling it. | `ClientActivity` now requests location so the demo can show the mocked coordinate. A fresh install otherwise opens the permission dialog and hides the overlay widget. |
 
 Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
 
