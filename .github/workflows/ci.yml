@@ -13,8 +13,46 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect website-only changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.detect.outputs.android }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check changed files
+        id: detect
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          android=false
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [[ "$GITHUB_REF" == refs/tags/* ]] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            android=true
+          else
+            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+              base=$(git merge-base "$BASE" HEAD)
+            else
+              base="$BASE"
+            fi
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                site/*|docs/*|README.md) ;;
+                *) android=true ;;
+              esac
+            done < <(git diff --name-only -z --no-renames "$base" HEAD)
+          fi
+          echo "Run Android checks: $android"
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+
   build:
     name: Lint, unit tests, assemble
+    needs: changes
+    if: ${{ needs.changes.outputs.android == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
