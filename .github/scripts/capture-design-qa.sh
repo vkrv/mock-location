@@ -362,6 +362,15 @@ def launch_extra(*pairs):
     subprocess.check_call(command)
     time.sleep(1.2)
 
+def wait_for_editor_map(timeout=32):
+    ui.wait_for(tag="pinmover_route_editor", timeout=20)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
+            time.sleep(1.5)
+            return
+        time.sleep(0.4)
+
 ui.force_stop()
 ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_search")
@@ -369,7 +378,7 @@ ui.tap(tag="pinmover_nav_routes")
 ui.wait_for(tag="pinmover_routes")
 shot("routes-empty")
 ui.tap(tag="pinmover_route_new")
-ui.wait_for(tag="pinmover_route_editor")
+wait_for_editor_map()
 shot("route-editor")
 ui.tap(tag="pinmover_route_add_coordinates")
 ui.wait_for(tag="pinmover_latitude")
@@ -386,7 +395,7 @@ shot("route-editor-waypoints")
 
 ui.force_stop()
 launch_extra("--ez", "pinmover_seed_route", "true")
-ui.wait_for(tag="pinmover_route_editor", timeout=20)
+wait_for_editor_map()
 shot("route-editor-seeded")
 subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
 ui.wait_for(tag="pinmover_routes")
@@ -459,7 +468,13 @@ shot("overlay-rationale")
 
 ui.force_stop()
 launch_extra("--ez", "pinmover_seed_route", "true")
+deadline = time.time() + 32
 ui.wait_for(tag="pinmover_route_editor", timeout=20)
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
+        time.sleep(1.5)
+        break
+    time.sleep(0.4)
 shot("route-editor-revised")
 
 ui.force_stop()

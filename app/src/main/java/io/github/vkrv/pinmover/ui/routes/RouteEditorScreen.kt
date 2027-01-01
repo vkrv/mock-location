@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -46,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.GeoCoordinate
 import io.github.vkrv.pinmover.domain.RouteSpeed
@@ -88,11 +93,19 @@ fun RouteEditorScreen(
     var loop by rememberSaveable { mutableStateOf(initial?.loop ?: false) }
     var reverse by rememberSaveable { mutableStateOf(initial?.reverse ?: false) }
     var tilesFailed by rememberSaveable { mutableStateOf(false) }
+    var tilesReady by rememberSaveable { mutableStateOf(false) }
     var coordinateOpen by rememberSaveable { mutableStateOf(false) }
     val camera = waypoints.firstOrNull() ?: GeoCoordinate(48.8584, 2.2945)
     val fontScale = LocalDensity.current.fontScale
     val sheetFraction = if (fontScale >= 1.5f) 0.80f else 0.58f
     val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * sheetFraction).dp
+
+    LaunchedEffect(Unit) {
+        delay(30_000)
+        if (!tilesReady && !tilesFailed) {
+            tilesFailed = true
+        }
+    }
 
     fun snapshot() = waypoints.toList()
 
@@ -114,7 +127,20 @@ fun RouteEditorScreen(
             .fillMaxSize()
             .testTag(PinMoverTestTags.ROUTE_EDITOR),
     ) {
-        if (!tilesFailed) {
+        if (tilesFailed) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = spacing.lg)
+                    .testTag(PinMoverTestTags.MAP_FALLBACK),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.map_unavailable_body),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            }
+        } else {
             PinMap(
                 darkTheme = darkTheme,
                 selectedPin = waypoints.lastOrNull(),
@@ -131,7 +157,10 @@ fun RouteEditorScreen(
                     waypoints.add(coordinate)
                 },
                 onTilesFailed = { tilesFailed = true },
-                onTilesReady = {},
+                onTilesReady = {
+                    tilesReady = true
+                    tilesFailed = false
+                },
                 mapContentDescription = stringResource(R.string.route_editor_map),
                 routeWaypoints = waypoints.toList(),
                 onWaypointMoved = { index, coordinate ->
@@ -140,6 +169,14 @@ fun RouteEditorScreen(
                     }
                 },
             )
+            if (tilesReady) {
+                Box(
+                    modifier = Modifier
+                        .size(1.dp)
+                        .testTag(PinMoverTestTags.MAP_READY)
+                        .semantics { contentDescription = PinMoverTestTags.MAP_READY },
+                )
+            }
         }
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
