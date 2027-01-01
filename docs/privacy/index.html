@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PinMover privacy policy</title>
   <meta name="description" content="PinMover privacy policy: no accounts, no ads, no analytics, and no data collection. Location is used only on this device to publish a mock location.">
+  <link rel="canonical" href="https://pinmover.rzr2.com/privacy">
   <style>
     :root {
       --teal: #0F6E6B;
@@ -12,7 +13,7 @@
       --ink: #102027;
       --muted: #3D4A4E;
       --card: #E7E2D8;
-      --copper: #C46B3A;
+      --copper: #93451F;
     }
     * { box-sizing: border-box; }
     body {
@@ -54,46 +55,51 @@
     <p>PinMover is a location testing and privacy tool for Android. This page describes what the app does with information on your phone.</p>
   </header>
   <main>
-    <section>
-      <h2>Summary</h2>
-      <p>PinMover has no accounts, no ads, no analytics, and no tracking. The developer does not collect personal data. Favorites, history, and routes stay on this device.</p>
-      <p class="updated">Last updated: 1 January 2027. App version 1.0.0.</p>
-    </section>
-    <section>
-      <h2>Location</h2>
-      <p>PinMover asks for approximate location so Android will allow a location foreground service and Play services fused mock mode. PinMover does not read, store, or upload the device’s real location. The coordinate you choose is published on this device as a mock location through Android’s official mock location setting. Other apps can see that the location is mocked.</p>
-    </section>
-    <section>
-      <h2>Network requests</h2>
-      <p>Mocking works without a network. When you use the map or place search, PinMover makes these requests:</p>
-      <ul>
-        <li><strong>OpenFreeMap tiles</strong> at <code>tiles.openfreemap.org</code>. The request includes the map style, tile coordinates for the area on screen, and a User-Agent that names PinMover and the app version.</li>
-        <li><strong>Photon search</strong> at <code>photon.komoot.io</code>. The request includes the search text, the app language, a result limit, and, when a pin is already selected, that pin’s latitude and longitude so results can be biased toward the map. Reverse lookup of a selected pin sends that pin’s coordinates. A User-Agent names PinMover and the app version.</li>
-      </ul>
-      <p>Those services are operated by third parties and have their own policies. PinMover does not send your name, account, advertising ID, or device location to them.</p>
-    </section>
-    <section>
-      <h2>Data stored on this device</h2>
-      <p>Saved places, history, routes, the last selected pin, appearance settings, and the current mock-session record stay in app-private storage. Android backup is disabled. Uninstalling the app removes this data. Stop a session before uninstalling so the real location returns.</p>
-    </section>
-    <section>
-      <h2>Permissions</h2>
-      <ul>
-        <li>Approximate location: start the location foreground service and fused mock APIs.</li>
-        <li>Notifications: show the ongoing Stop control.</li>
-        <li>Display over other apps: optional joystick and route playback widget.</li>
-        <li>Internet: map tiles and place search.</li>
-        <li>Wake lock: keep 1 Hz mock updates running with the screen off.</li>
-      </ul>
-    </section>
-    <section>
-      <h2>Children</h2>
-      <p>PinMover is not directed at children. It requires Developer options and is meant for location testing and privacy.</p>
-    </section>
-    <section>
-      <h2>Contact</h2>
-      <p>Questions about this policy can be filed as GitHub issues at <a href="https://github.com/vkrv/mock-location/issues">github.com/vkrv/mock-location/issues</a>.</p>
-    </section>
+    <p>This privacy policy is also available at <a href="https://pinmover.rzr2.com/privacy">pinmover.rzr2.com/privacy</a>.</p>
+    <p class="updated">Last updated: <time datetime="2027-01-01">1 January 2027</time>. App version 1.0.0.</p>
+<section>
+<h2>Summary</h2>
+<p>PinMover has no accounts, no ads, no analytics, and no tracking. The developer does not collect personal data. Favorites, history, and routes stay on this device.</p>
+</section>
+<section>
+<h2>Location</h2>
+<p>PinMover asks for approximate location so Android will allow a location foreground service and Play services fused mock mode. PinMover does not read, store, or upload the device’s real location. The coordinate you choose is published on this device as a mock location through Android’s official mock location setting. Other apps can see that the location is mocked.</p>
+</section>
+<section>
+<h2>Network requests</h2>
+<p>Mocking works without a network. When you use the map or place search, PinMover makes these requests:</p>
+<ul>
+<li><strong>OpenFreeMap tiles</strong> at <code>tiles.openfreemap.org</code>. The request includes the map style, tile coordinates for the area on screen, and a User-Agent that names PinMover and the app version.</li>
+<li><strong>Photon search</strong> at <code>photon.komoot.io</code>. The request includes the search text, the app language, a result limit, and, when a pin is already selected, that pin’s latitude and longitude so results can be biased toward the map. Reverse lookup of a selected pin sends that pin’s coordinates. A User-Agent names PinMover and the app version.</li>
+</ul>
+<p>Those services are operated by third parties and have their own policies. PinMover does not send your name, account, advertising ID, or device location to them.</p>
+</section>
+<section>
+<h2>Data stored on this device</h2>
+<p>Saved places, history, routes, the last selected pin, appearance settings, and the current mock-session record stay in app-private storage. Android backup is disabled. Uninstalling the app removes this data. Stop a session before uninstalling so the real location returns.</p>
+</section>
+<section>
+<h2>Permissions</h2>
+<ul>
+<li>Approximate location: start the location foreground service and fused mock APIs.</li>
+<li>Notifications: show the ongoing Stop control.</li>
+<li>Display over other apps: optional joystick and route playback widget.</li>
+<li>Internet: map tiles and place search.</li>
+<li>Wake lock: keep 1 Hz mock updates running with the screen off.</li>
+</ul>
+</section>
+<section>
+<h2>This website</h2>
+<p>This website is hosted on Cloudflare Workers. Cloudflare processes standard request information, such as your IP address, browser user agent, requested URL, and time, to deliver and secure the site. The website does not use analytics, advertising, or tracking cookies, and it does not load external fonts or scripts.</p>
+</section>
+<section>
+<h2>Children</h2>
+<p>PinMover is not directed at children. It requires Developer options and is meant for location testing and privacy.</p>
+</section>
+<section>
+<h2>Contact</h2>
+<p>Questions about this policy can be sent to <a href="mailto:vadim.kravchenko@gmail.com">vadim.kravchenko@gmail.com</a> or filed as <a href="https://github.com/vkrv/mock-location/issues">GitHub issues</a>. GitHub issues are public, so do not post private location data or other personal information there. If you email us, we use your message and email address to respond.</p>
+</section>
     <footer>
       PinMover · <code>com.rzr2.pinmover</code> · repository <a href="https://github.com/vkrv/mock-location">vkrv/mock-location</a>
     </footer>

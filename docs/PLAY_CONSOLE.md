@@ -13,10 +13,10 @@ Do not create a production release from this document alone. Step 10 publishes t
 | Application id | `com.rzr2.pinmover` |
 | Category | Tools |
 | Tags | mock location, GPS, developer tools |
-| Store listing contact email | `OWNER_CONTACT_EMAIL` (replace before submit) |
+| Store listing contact email | `vadim.kravchenko@gmail.com` |
 | Phone | optional; leave blank unless the owner wants one |
-| Website | `https://github.com/vkrv/mock-location` |
-| Privacy policy | `https://vkrv.github.io/mock-location/privacy/` |
+| Website | https://pinmover.rzr2.com |
+| Privacy policy | `https://pinmover.rzr2.com/privacy` |
 | Ads | No |
 | In-app purchases | No |
 

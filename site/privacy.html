@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — PinMover</title>
+<meta name="description" content="PinMover privacy policy: no accounts, no ads, no analytics, and no tracking. Saved places and routes stay on your device.">
+<meta name="theme-color" content="#0F6E6B">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://pinmover.rzr2.com/privacy">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PinMover">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Privacy Policy — PinMover">
+<meta property="og:description" content="PinMover privacy policy: no accounts, no ads, no analytics, and no tracking. Saved places and routes stay on your device.">
+<meta property="og:url" content="https://pinmover.rzr2.com/privacy">
+<meta property="og:image" content="https://pinmover.rzr2.com/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PinMover — mock location for Android testing and privacy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy Policy — PinMover">
+<meta name="twitter:description" content="PinMover privacy policy: no accounts, no ads, no analytics, and no tracking. Saved places and routes stay on your device.">
+<meta name="twitter:image" content="https://pinmover.rzr2.com/assets/og.png">
+<meta name="twitter:image:alt" content="PinMover — mock location for Android testing and privacy">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Privacy Policy — PinMover", "url": "https://pinmover.rzr2.com/privacy", "description": "PinMover privacy policy: no accounts, no ads, no analytics, and no tracking. Saved places and routes stay on your device.", "isPartOf": {"@type": "WebSite", "name": "PinMover", "url": "https://pinmover.rzr2.com/"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="header">
+<div class="wrap nav">
+<a class="brand" href="/"><img src="/assets/icon.png" width="38" height="38" alt="">PinMover</a>
+<nav class="navlinks" aria-label="Main">
+<a href="/#features">Features</a>
+<a href="/#setup">Setup</a>
+<a href="/privacy" aria-current="page">Privacy</a>
+<a class="nav-cta" href="/#download">Get the app</a>
+</nav>
+</div>
+</header>
+<main id="content">
+<article class="wrap legal"><span class="eyebrow">Legal</span><h1>Privacy Policy</h1><p class="lead">PinMover is a location testing and privacy tool for Android. This page describes what the app does with information on your phone.</p><p class="updated">Last updated: <time datetime="2027-01-01">1 January 2027</time>. App version 1.0.0.</p><section>
+<h2>Summary</h2>
+<p>PinMover has no accounts, no ads, no analytics, and no tracking. The developer does not collect personal data. Favorites, history, and routes stay on this device.</p>
+</section>
+<section>
+<h2>Location</h2>
+<p>PinMover asks for approximate location so Android will allow a location foreground service and Play services fused mock mode. PinMover does not read, store, or upload the device’s real location. The coordinate you choose is published on this device as a mock location through Android’s official mock location setting. Other apps can see that the location is mocked.</p>
+</section>
+<section>
+<h2>Network requests</h2>
+<p>Mocking works without a network. When you use the map or place search, PinMover makes these requests:</p>
+<ul>
+<li><strong>OpenFreeMap tiles</strong> at <code>tiles.openfreemap.org</code>. The request includes the map style, tile coordinates for the area on screen, and a User-Agent that names PinMover and the app version.</li>
+<li><strong>Photon search</strong> at <code>photon.komoot.io</code>. The request includes the search text, the app language, a result limit, and, when a pin is already selected, that pin’s latitude and longitude so results can be biased toward the map. Reverse lookup of a selected pin sends that pin’s coordinates. A User-Agent names PinMover and the app version.</li>
+</ul>
+<p>Those services are operated by third parties and have their own policies. PinMover does not send your name, account, advertising ID, or device location to them.</p>
+</section>
+<section>
+<h2>Data stored on this device</h2>
+<p>Saved places, history, routes, the last selected pin, appearance settings, and the current mock-session record stay in app-private storage. Android backup is disabled. Uninstalling the app removes this data. Stop a session before uninstalling so the real location returns.</p>
+</section>
+<section>
+<h2>Permissions</h2>
+<ul>
+<li>Approximate location: start the location foreground service and fused mock APIs.</li>
+<li>Notifications: show the ongoing Stop control.</li>
+<li>Display over other apps: optional joystick and route playback widget.</li>
+<li>Internet: map tiles and place search.</li>
+<li>Wake lock: keep 1 Hz mock updates running with the screen off.</li>
+</ul>
+</section>
+<section>
+<h2>This website</h2>
+<p>This website is hosted on Cloudflare Workers. Cloudflare processes standard request information, such as your IP address, browser user agent, requested URL, and time, to deliver and secure the site. The website does not use analytics, advertising, or tracking cookies, and it does not load external fonts or scripts.</p>
+</section>
+<section>
+<h2>Children</h2>
+<p>PinMover is not directed at children. It requires Developer options and is meant for location testing and privacy.</p>
+</section>
+<section>
+<h2>Contact</h2>
+<p>Questions about this policy can be sent to <a href="mailto:vadim.kravchenko@gmail.com">vadim.kravchenko@gmail.com</a> or filed as <a href="https://github.com/vkrv/mock-location/issues">GitHub issues</a>. GitHub issues are public, so do not post private location data or other personal information there. If you email us, we use your message and email address to respond.</p>
+</section></article>
+</main>
+<footer class="footer">
+<div class="wrap">
+<div class="footer-top">
+<div><a class="brand" href="/"><img src="/assets/icon.png" width="38" height="38" alt="" loading="lazy">PinMover</a><p>Mock location for Android testing and privacy.</p></div>
+<nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/vkrv/mock-location">GitHub</a><a href="https://play.google.com/store/apps/details?id=com.rzr2.pinmover">Google Play</a><a href="https://rzr2.com">More from RZR2</a></nav>
+</div>
+<div class="footer-bottom">
+<p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Map tiles by <a href="https://openfreemap.org/">OpenFreeMap</a>. Place search and geocoding by <a href="https://photon.komoot.io/">Photon</a>.</p>
+<p>PinMover is an independent project. Not affiliated with Google or OpenStreetMap.</p>
+</div>
+</div>
+</footer>
+</body>
+</html>
