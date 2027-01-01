@@ -63,6 +63,12 @@ class PlacesStartTest {
                 true
             }.getOrDefault(false)
         }
+        composeRule.waitUntil(10_000) {
+            runCatching {
+                composeRule.onNodeWithText("Idle. Real location is unchanged.").assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
         composeRule.onNodeWithText("Idle. Real location is unchanged.").assertIsDisplayed()
 
         composeRule.onNodeWithTag(PinMoverTestTags.NAV_PLACES).performClick()

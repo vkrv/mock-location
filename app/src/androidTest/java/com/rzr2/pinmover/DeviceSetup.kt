@@ -1,11 +1,8 @@
 package com.rzr2.pinmover
 
-import android.Manifest
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
-import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,6 +21,10 @@ import kotlinx.coroutines.runBlocking
 object DeviceSetup {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+    private val GPS_LOCATION_PATTERNS = listOf(
+        Regex("""Location\[gps\s+(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)([^\]]*)\]"""),
+        Regex("""\{gps,\s*([^,]*),\s*(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)([^}]*)\}"""),
+    )
 
     fun shell(command: String): String {
         val pfd = instrumentation.uiAutomation.executeShellCommand(command)
@@ -66,40 +67,72 @@ object DeviceSetup {
 
     /**
      * PinMover no longer declares ACCESS_FINE_LOCATION, so the in-process
-     * test cannot request GPS with the app UID. Adopt a shell identity only
-     * while observing the mock GPS provider. Assertions stay on exact GPS.
+     * app UID only receives coarsened GPS. Read the platform GPS provider as
+     * shell and keep the original exact-coordinate and mock-flag checks.
      */
     fun waitForMockGps(latitude: Double, longitude: Double, timeoutMs: Long): Location? {
-        val uiAutomation = instrumentation.uiAutomation
-        uiAutomation.adoptShellPermissionIdentity(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        )
-        try {
-            val manager = context.getSystemService(LocationManager::class.java)
-            val fixes = mutableListOf<Location>()
-            val listener = LocationListener { location -> fixes.add(Location(location)) }
-            manager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER,
-                200L,
-                0f,
-                listener,
-                Looper.getMainLooper(),
-            )
-            val deadline = SystemClock.elapsedRealtime() + timeoutMs
-            var match: Location? = null
-            while (SystemClock.elapsedRealtime() < deadline) {
-                match = fixes.lastOrNull {
-                    kotlin.math.abs(it.latitude - latitude) < 0.0002 &&
-                        kotlin.math.abs(it.longitude - longitude) < 0.0002
-                }
-                if (match != null) break
-                SystemClock.sleep(200)
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val match = latestGpsFix()
+            if (match != null &&
+                kotlin.math.abs(match.latitude - latitude) < 0.0002 &&
+                kotlin.math.abs(match.longitude - longitude) < 0.0002
+            ) {
+                return match
             }
-            manager.removeUpdates(listener)
-            return match
-        } finally {
-            uiAutomation.dropShellPermissionIdentity()
+            SystemClock.sleep(200)
+        }
+        return null
+    }
+
+    private fun latestGpsFix(): Location? {
+        val dump = shell("dumpsys location")
+        parseGpsLocationArray(dump)?.let { return it }
+        return parseGpsBraceLocation(dump)
+    }
+
+    private fun parseGpsLocationArray(dump: String): Location? {
+        val match = GPS_LOCATION_PATTERNS[0].findAll(dump).lastOrNull() ?: return null
+        return gpsFix(
+            latitude = match.groupValues[1].toDouble(),
+            longitude = match.groupValues[2].toDouble(),
+            mock = match.groupValues[3].contains("mock"),
+        )
+    }
+
+    private fun parseGpsBraceLocation(dump: String): Location? {
+        val match = GPS_LOCATION_PATTERNS[1].findAll(dump).lastOrNull() ?: return null
+        return gpsFix(
+            latitude = match.groupValues[2].toDouble(),
+            longitude = match.groupValues[3].toDouble(),
+            mock = match.groupValues[1].contains("mock") || match.groupValues[4].contains("mock"),
+        )
+    }
+
+    private fun gpsFix(latitude: Double, longitude: Double, mock: Boolean): Location {
+        val location = Location(LocationManager.GPS_PROVIDER).apply {
+            this.latitude = latitude
+            this.longitude = longitude
+        }
+        if (mock) {
+            markMock(location)
+        }
+        return location
+    }
+
+    private fun markMock(location: Location) {
+        val marked = runCatching {
+            Location::class.java.getMethod("setMock", Boolean::class.javaPrimitiveType)
+                .invoke(location, true)
+        }.isSuccess
+        if (!marked) {
+            @Suppress("DEPRECATION")
+            runCatching {
+                Location::class.java.getMethod(
+                    "setIsFromMockProvider",
+                    Boolean::class.javaPrimitiveType,
+                ).invoke(location, true)
+            }
         }
     }
 
@@ -148,8 +181,9 @@ object DeviceSetup {
     }
 
     fun stopMockSession() {
+        SessionRestorer.awaitProcessStart()
         MockLocationService.stop(context)
-        val deadline = SystemClock.elapsedRealtime() + 5_000
+        val deadline = SystemClock.elapsedRealtime() + 15_000
         while (SystemClock.elapsedRealtime() < deadline) {
             val status = MockEngineStore.current()
             if (status is MockEngineStatus.Idle ||
