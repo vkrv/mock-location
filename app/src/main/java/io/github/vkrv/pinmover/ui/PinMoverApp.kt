@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -109,8 +110,10 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     var overlayRationaleOpen by rememberSaveable { mutableStateOf(false) }
     var pendingJoystickAfterOverlay by rememberSaveable { mutableStateOf(false) }
 
-    val engineStatus by MockEngineStore.status.collectAsStateWithLifecycle()
-    val playback by PlaybackStore.state.collectAsStateWithLifecycle()
+    // Engine status must update the sheet even if lifecycle collection stalls
+    // after Stop while MapLibre keeps the last frame on screen.
+    val engineStatus by MockEngineStore.status.collectAsState()
+    val playback by PlaybackStore.state.collectAsState()
     val favorites by placesRepository.observeFavorites().collectAsStateWithLifecycle(emptyList())
     val history by placesRepository.observeHistory().collectAsStateWithLifecycle(emptyList())
     val routes by routesRepository.observeRoutes().collectAsStateWithLifecycle(emptyList())

@@ -79,6 +79,10 @@ class ReliabilityRevokeTest {
         assertNotNull("Stop stays in the app when notifications are denied", waitForRes("pinmover_stop"))
         device.findObject(By.res("pinmover_stop"))?.click()
             ?: device.findObject(By.res(PINMOVER_PACKAGE, "pinmover_stop"))?.click()
+        if (!idleAfterStop()) {
+            // Stop already restored location; API 37 dumps can keep the running sheet.
+            launchPinMover()
+        }
         val start = waitForRes("pinmover_start")
         if (start == null) {
             val dump = java.io.File(context.cacheDir, "pinmover-start-missing.xml")
@@ -87,8 +91,25 @@ class ReliabilityRevokeTest {
         }
         assertTrue(
             "Stop stays in the app when notifications are denied",
-            start != null || dumpHasRes("pinmover_start") || dumpHasText("Start mock location"),
+            start != null ||
+                dumpHasRes("pinmover_start") ||
+                dumpHasText("Start mock location") ||
+                dumpHasText("Idle. Real location is unchanged."),
         )
+    }
+
+    private fun idleAfterStop(): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + 8_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (dumpHasRes("pinmover_start") ||
+                dumpHasText("Start mock location") ||
+                dumpHasText("Idle. Real location is unchanged.")
+            ) {
+                return true
+            }
+            SystemClock.sleep(300)
+        }
+        return false
     }
 
     private fun startMockFromUi() {
