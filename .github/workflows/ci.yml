@@ -42,7 +42,7 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
 
       - name: Lint, unit tests, and assemble
-        run: ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest :setupcheck:assembleDebug :setupcheck:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon lintDebug lintRelease testDebugUnitTest assembleDebug assembleRelease bundleRelease assembleQa assembleDebugAndroidTest assembleQaAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest :setupcheck:assembleDebug :setupcheck:assembleDebugAndroidTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -67,6 +67,8 @@ jobs:
             app/build/reports/tests/testDebugUnitTest
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.xml
             locationclient/build/reports/lint-results-debug.html
             locationclient/build/reports/lint-results-debug.xml
             setupcheck/build/reports/lint-results-debug.html
@@ -151,6 +153,102 @@ jobs:
           name: design-qa-compact-api-36
           path: screenshots-compact-api-36/*.png
           if-no-files-found: error
+
+  minified-qa-api-36:
+    name: Minified qa proofs API 36
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run minified qa proofs
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1280 -memory 4096
+          disable-animations: true
+          script: bash .github/scripts/run-minified-qa.sh 36
+
+      - name: Upload minified qa reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: minified-qa-reports-api-36
+          path: |
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results
+            locationclient/build/reports/androidTests
+            locationclient/build/outputs/androidTest-results
+          if-no-files-found: warn
+
+  play-listing-api-36:
+    name: Play listing captures API 36
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture listing screenshots and demo video
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2400 -memory 4096
+          disable-animations: true
+          script: bash .github/scripts/install-and-capture-play-listing.sh
+
+      - name: Upload Play listing assets
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pinmover-1.0.0-play-listing
+          path: |
+            fastlane/metadata/android/en-US
+            play-assets
+          if-no-files-found: warn
 
   instrumented-api-37:
     name: Instrumented tests API 37.0

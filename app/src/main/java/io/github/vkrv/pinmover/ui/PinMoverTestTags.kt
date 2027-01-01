@@ -132,6 +132,7 @@ object PinMoverTestTags {
     const val SETTINGS_DYNAMIC_COLOR = "pinmover_settings_dynamic_color"
     const val SETTINGS_UNITS = "pinmover_settings_units"
     const val SETTINGS_ABOUT = "pinmover_settings_about"
+    const val SETTINGS_PRIVACY = "pinmover_settings_privacy"
     const val KEEP_RUNNING = "pinmover_keep_running"
     const val KEEP_RUNNING_BATTERY = "pinmover_keep_running_battery"
     const val KEEP_RUNNING_OEM = "pinmover_keep_running_oem"

@@ -1,6 +1,5 @@
 package io.github.vkrv.pinmover
 
-import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -62,7 +61,7 @@ class MainActivity : ComponentActivity() {
      * `cmd uimode night yes`, so design-QA launches with this extra.
      */
     private fun debugNightOverride(): Boolean? {
-        if (!isDebuggable()) return null
+        if (!debugHooksEnabled()) return null
         val override = when (intent.getStringExtra(EXTRA_NIGHT_MODE)) {
             "yes" -> true
             "no" -> false
@@ -73,7 +72,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyDebugEndpointOverrides() {
-        if (!isDebuggable()) return
+        if (!debugHooksEnabled()) return
         MapEndpoints.override(
             styleLightUrl = intent.getStringExtra(EXTRA_MAP_STYLE_URL),
             styleDarkUrl = intent.getStringExtra(EXTRA_MAP_STYLE_URL),
@@ -84,7 +83,7 @@ class MainActivity : ComponentActivity() {
     private fun applyDebugLaunchHooks() {
         DebugLaunch.clear()
         tileStart = intent.getBooleanExtra(EXTRA_TILE_START, false)
-        if (!isDebuggable()) return
+        if (!debugHooksEnabled()) return
         DebugLaunch.openRoutes = intent.getBooleanExtra(DebugLaunch.EXTRA_OPEN_ROUTES, false) ||
             intent.getStringExtra(DebugLaunch.EXTRA_OPEN_ROUTES) == "true"
         DebugLaunch.seedRoute = intent.getBooleanExtra(DebugLaunch.EXTRA_SEED_ROUTE, false) ||
@@ -104,8 +103,7 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra(DebugLaunch.EXTRA_WIDGET_COLLAPSED) == "true"
     }
 
-    private fun isDebuggable(): Boolean =
-        applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private fun debugHooksEnabled(): Boolean = BuildConfig.ENABLE_DEBUG_HOOKS
 
     companion object {
         const val EXTRA_NIGHT_MODE = "pinmover_night_mode"

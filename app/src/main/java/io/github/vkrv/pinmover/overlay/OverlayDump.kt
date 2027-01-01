@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import io.github.vkrv.pinmover.BuildConfig
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,8 +34,11 @@ object OverlayDump {
         }
     }
 
+    private fun enabled(): Boolean = BuildConfig.ENABLE_DEBUG_HOOKS
+
     @Synchronized
     fun attach(view: View) {
+        if (!enabled()) return
         if (view !in views) views.add(view)
         scheduleWrite(view)
         main.removeCallbacks(ticker)
@@ -43,6 +47,7 @@ object OverlayDump {
 
     @Synchronized
     fun detach(view: View) {
+        if (!enabled()) return
         views.remove(view)
         write(view.context)
         if (views.isEmpty()) main.removeCallbacks(ticker)
@@ -50,6 +55,7 @@ object OverlayDump {
 
     @Synchronized
     fun clear(context: Context) {
+        if (!enabled()) return
         views.clear()
         main.removeCallbacks(ticker)
         write(context)
@@ -65,6 +71,7 @@ object OverlayDump {
 
     @Synchronized
     fun write(context: Context) {
+        if (!enabled()) return
         val xml = runCatching { buildXml() }.getOrElse { error ->
             "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>" +
                 "<hierarchy rotation=\"0\" error=\"${escape(error.toString())}\" />"

@@ -337,6 +337,12 @@ fun SettingsScreen(
             SettingsRow(
                 title = stringResource(R.string.settings_privacy),
                 body = stringResource(R.string.settings_privacy_body),
+                onClick = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)),
+                    )
+                },
+                testTag = PinMoverTestTags.SETTINGS_PRIVACY,
             )
             SettingsSection(stringResource(R.string.settings_licenses))
             SettingsRow(
@@ -354,6 +360,8 @@ fun SettingsScreen(
         }
     }
 }
+
+private const val PRIVACY_POLICY_URL = "https://vkrv.github.io/mock-location/privacy/"
 
 @Composable
 private fun SettingsSection(title: String) {

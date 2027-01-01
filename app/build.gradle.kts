@@ -1,8 +1,23 @@
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+fun envOrBlank(name: String): String = System.getenv(name)?.trim().orEmpty()
+
+val uploadKeystoreB64 = envOrBlank("PINMOVER_UPLOAD_KEYSTORE_B64")
+val uploadStorePassword = envOrBlank("PINMOVER_UPLOAD_STORE_PASSWORD")
+val uploadKeyPassword = envOrBlank("PINMOVER_UPLOAD_KEY_PASSWORD")
+val uploadKeyAlias = envOrBlank("PINMOVER_UPLOAD_KEY_ALIAS")
+val hasUploadSigning = listOf(
+    uploadKeystoreB64,
+    uploadStorePassword,
+    uploadKeyPassword,
+    uploadKeyAlias,
+).all { it.isNotEmpty() }
 
 android {
     namespace = "io.github.vkrv.pinmover"
@@ -16,18 +31,50 @@ android {
         applicationId = "io.github.vkrv.pinmover"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 100
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "ENABLE_DEBUG_HOOKS", "false")
+    }
+
+    signingConfigs {
+        if (hasUploadSigning) {
+            create("upload") {
+                val keystoreFile = layout.buildDirectory.file("signing/upload.p12").get().asFile
+                keystoreFile.parentFile.mkdirs()
+                keystoreFile.writeBytes(Base64.getDecoder().decode(uploadKeystoreB64.replace("\\s".toRegex(), "")))
+                storeFile = keystoreFile
+                storePassword = uploadStorePassword
+                keyAlias = uploadKeyAlias
+                keyPassword = uploadKeyPassword
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "ENABLE_DEBUG_HOOKS", "true")
+        }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = if (hasUploadSigning) {
+                signingConfigs.getByName("upload")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+        create("qa") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "ENABLE_DEBUG_HOOKS", "true")
         }
     }
 
@@ -53,7 +100,8 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = false
-        checkReleaseBuilds = false
+        checkReleaseBuilds = true
+        lintConfig = file("lint.xml")
     }
 }
 
@@ -90,6 +138,7 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    add("qaImplementation", libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

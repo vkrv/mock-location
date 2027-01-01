@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 8 of [docs/PLAN.md](docs/PLAN.md) adds process-death resume or restore, revoke recovery, Keep running guidance, and finished UI polish. The owner phone checklist is [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md).
+Step 9 of [docs/PLAN.md](docs/PLAN.md) prepares the signed 1.0.0 release: R8, Play listing assets, privacy policy, and Console declarations. The owner phone checklist is [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md). Play Console fill-in notes are [docs/PLAY_CONSOLE.md](docs/PLAY_CONSOLE.md).
 
 ## Requirements
 
@@ -33,6 +33,14 @@ adb shell appops set io.github.vkrv.pinmover android:mock_location allow
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The separate client APK is `locationclient/build/outputs/apk/debug/locationclient-debug.apk`.
 
+Release builds use R8. Without upload-key environment variables, `assembleRelease` and `bundleRelease` fall back to the debug keystore so local and pull-request builds still produce artifacts:
+
+```bash
+./gradlew lintRelease assembleRelease bundleRelease
+```
+
+The signed Play AAB and universal APK come from `.github/workflows/release.yml`.
+
 CI uploads design-QA screenshots as `design-qa-api-29`, `design-qa-api-36`, and `design-qa-api-37`, plus a compact-width set `design-qa-compact-api-36`. A nightly workflow runs the 30-minute screen-off soak on API 36.
 
 ## Project layout
@@ -43,8 +51,11 @@ CI uploads design-QA screenshots as `design-qa-api-29`, `design-qa-api-36`, and 
 - `docs/DESIGN.md` — UI and design-QA spec
 - `docs/RELIABILITY.md` — foreground, background, and restore spec
 - `docs/MANUAL_TEST.md` — owner real-phone checklist
+- `docs/PLAY_CONSOLE.md` — Play Console declarations and listing notes
+- `docs/privacy/index.html` — privacy policy
 - `AGENTS.md` — rules and commands for later agents
 - `.github/workflows/ci.yml` — lint, unit tests, assemble, emulator tests
+- `.github/workflows/release.yml` — signed AAB and universal APK
 
 ## License
 

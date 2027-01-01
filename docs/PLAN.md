@@ -99,6 +99,12 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 8 soak | Every PR runs a 3-minute screen-off soak on API 29 and API 36. A nightly cron runs a 30-minute screen-off soak on API 36. | RELIABILITY.md 17.1. |
 | Maven repositories | Google Maven, Google's Maven Central mirror, then Maven Central | The Google mirror avoids Maven Central 429s seen while bootstrapping this environment. |
 | Cloud agent SDK | `.cursor/install-android-sdk.sh` | Linux x86_64 only. Later Linux agents get platform 37.2, build-tools 36.0.0, and platform-tools. macOS and Windows should use Android Studio. Nested virtualization is left unset until emulator work on Cloud Agents is requested. |
+| Step 9 version | `versionName` 1.0.0, `versionCode` 100 | First Play upload identity. |
+| Step 9 shrinking | Release enables R8 minify and resource shrinking. Keep rules cover MapLibre, Room, Compose, Play services location, and OkHttp. kotlinx serialization is unused. | Play upload size and unused-code removal. CI runs key proofs against a minified `qa` variant signed with the debug key. |
+| Step 9 signing | Release reads `PINMOVER_UPLOAD_KEYSTORE_B64`, `PINMOVER_UPLOAD_STORE_PASSWORD`, `PINMOVER_UPLOAD_KEY_PASSWORD`, and `PINMOVER_UPLOAD_KEY_ALIAS`. Missing secrets fall back to the debug keystore so local and PR builds still assemble. | Upload key stays in GitHub Actions secrets. The expected SHA-256 fingerprint is recorded in [PLAY_CONSOLE.md](PLAY_CONSOLE.md). |
+| Step 9 debug hooks | Launch extras, map/search URL overrides, and overlay dumps run only when `BuildConfig.ENABLE_DEBUG_HOOKS` is true. Debug and qa enable the flag. Release leaves it false. | Shipping builds ignore test hooks. |
+| Step 9 privacy policy | `docs/privacy/index.html`, served from GitHub Pages `/docs` on `main` at `https://vkrv.github.io/mock-location/privacy/`. Settings > Privacy opens that URL. | Matches actual handling: no collection, local places and routes, OpenFreeMap and Photon requests only. |
+| Step 9 target audience | Recommend 18+ and do not target children. | Developer options tool; mock location can change what other apps see. 13+ remains an owner option. |
 
 Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
 
@@ -319,8 +325,8 @@ Verification:
 ## Owner decisions still open
 
 - Extra UI languages after English.
-- Support email and privacy-policy URL.
+- Support email. Privacy policy URL is `https://vkrv.github.io/mock-location/privacy/`.
 - Whether a later release may add Google Maps behind a billing key. v1 uses MapLibre and OpenFreeMap.
 - Whether to self-host map tiles or Photon if public fair use becomes unreliable.
-- Play target audience and content rating. Do not target children.
+- Play content rating confirmation after the questionnaire. Target audience recommendation is 18+. Do not target children.
 - Direct battery-optimization exemption, only if reliability tests show the core session cannot survive Doze without it.
