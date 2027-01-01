@@ -5,8 +5,8 @@ set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
 API_MAJOR="${API_LEVEL%%.*}"
-PINMOVER="io.github.vkrv.pinmover"
-CLIENT="io.github.vkrv.pinmover.locationclient"
+PINMOVER="com.rzr2.pinmover"
+CLIENT="com.rzr2.pinmover.locationclient"
 
 enable_location() {
   adb shell settings put secure location_mode 3 || true
@@ -47,7 +47,7 @@ adb shell appops set "$PINMOVER" SYSTEM_ALERT_WINDOW allow || true
 
 ./gradlew --no-daemon :locationclient:installDebug :locationclient:installDebugAndroidTest
 ./gradlew --no-daemon :locationclient:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=io.github.vkrv.pinmover.locationclient.MinifiedLaunchSetupTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rzr2.pinmover.locationclient.MinifiedLaunchSetupTest
 
 adb install -r -t app/build/outputs/apk/qa/app-qa.apk
 ./gradlew --no-daemon :locationclient:installDebug :locationclient:installDebugAndroidTest
@@ -56,7 +56,7 @@ grant_runtime_permissions
 select_mock_app
 adb shell appops set "$PINMOVER" SYSTEM_ALERT_WINDOW deny || true
 ./gradlew --no-daemon :locationclient:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=io.github.vkrv.pinmover.locationclient.MockLocationClientTest,io.github.vkrv.pinmover.locationclient.RoutePlaybackClientTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rzr2.pinmover.locationclient.MockLocationClientTest,com.rzr2.pinmover.locationclient.RoutePlaybackClientTest
 
 adb install -r -t app/build/outputs/apk/qa/app-qa.apk
 ./gradlew --no-daemon :locationclient:installDebug :locationclient:installDebugAndroidTest
@@ -65,4 +65,4 @@ grant_runtime_permissions
 select_mock_app
 adb shell appops set "$PINMOVER" SYSTEM_ALERT_WINDOW allow || true
 ./gradlew --no-daemon :locationclient:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=io.github.vkrv.pinmover.locationclient.OverlayControlsClientTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rzr2.pinmover.locationclient.OverlayControlsClientTest

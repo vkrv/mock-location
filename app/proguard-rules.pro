@@ -5,16 +5,16 @@
 -renamesourcefileattribute SourceFile
 
 # App entry points
--keep class io.github.vkrv.pinmover.PinMoverApplication { *; }
--keep class io.github.vkrv.pinmover.MainActivity { *; }
--keep class io.github.vkrv.pinmover.service.MockLocationService { *; }
--keep class io.github.vkrv.pinmover.tile.PinMoverTileService { *; }
+-keep class com.rzr2.pinmover.PinMoverApplication { *; }
+-keep class com.rzr2.pinmover.MainActivity { *; }
+-keep class com.rzr2.pinmover.service.MockLocationService { *; }
+-keep class com.rzr2.pinmover.tile.PinMoverTileService { *; }
 
 # Room
 -keep class * extends androidx.room.RoomDatabase { *; }
 -keep @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao interface * { *; }
--keep class io.github.vkrv.pinmover.data.** { *; }
+-keep class com.rzr2.pinmover.data.** { *; }
 -dontwarn androidx.room.paging.**
 
 # MapLibre Native (OpenGL)

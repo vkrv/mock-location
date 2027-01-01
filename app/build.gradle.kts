@@ -20,7 +20,7 @@ val hasUploadSigning = listOf(
 ).all { it.isNotEmpty() }
 
 android {
-    namespace = "io.github.vkrv.pinmover"
+    namespace = "com.rzr2.pinmover"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.vkrv.pinmover"
+        applicationId = "com.rzr2.pinmover"
         minSdk = 26
         targetSdk = 36
         versionCode = 100

@@ -2,7 +2,7 @@
 
 Ad-free Android mock location app for location testing and privacy.
 
-The GitHub repository is `mock-location`. The installed app name is **PinMover**. The Play application id is `io.github.vkrv.pinmover`.
+The GitHub repository is `mock-location`. The installed app name is **PinMover**. The Play application id is `com.rzr2.pinmover`.
 
 PinMover uses only Android's official mock location mechanisms: Developer options > Select mock location app, `LocationManager` test providers, and fused location mock mode. It does not use root, hide the mock flag, hook other apps, or bypass Play Integrity or anti-cheat.
 
@@ -26,7 +26,7 @@ On a Linux x86_64 Cloud Agent, SDK setup is in [`.cursor/install-android-sdk.sh`
 Instrumented tests need a connected emulator or device with Google APIs. Install PinMover, select it as the mock location app, then run the UI tests and the separate client tests:
 
 ```bash
-adb shell appops set io.github.vkrv.pinmover android:mock_location allow
+adb shell appops set com.rzr2.pinmover android:mock_location allow
 ./gradlew :app:connectedDebugAndroidTest
 ./gradlew :app:installDebug :locationclient:installDebug :locationclient:connectedDebugAndroidTest
 ```

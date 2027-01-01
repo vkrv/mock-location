@@ -5,7 +5,7 @@ set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
 API_MAJOR="${API_LEVEL%%.*}"
-PACKAGE="io.github.vkrv.pinmover"
+PACKAGE="com.rzr2.pinmover"
 OUT_DIR="screenshots-api-${API_LEVEL}"
 DRIVER="$(dirname "$0")/ui-driver.py"
 
@@ -380,7 +380,7 @@ def shot(name, wait=0.8):
 def launch_extra(*pairs):
     command = [
         "adb", "shell", "am", "start", "-W", "-n",
-        "io.github.vkrv.pinmover/.MainActivity",
+        "com.rzr2.pinmover/.MainActivity",
     ]
     if night_mode in ("yes", "no"):
         command.extend(["--es", "pinmover_night_mode", night_mode])
@@ -486,7 +486,7 @@ def shot(name, wait=0.8):
 def launch_extra(*pairs):
     command = [
         "adb", "shell", "am", "start", "-W", "-n",
-        "io.github.vkrv.pinmover/.MainActivity",
+        "com.rzr2.pinmover/.MainActivity",
     ]
     if night_mode in ("yes", "no"):
         command.extend(["--es", "pinmover_night_mode", night_mode])
@@ -523,7 +523,7 @@ subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"])
 time.sleep(0.6)
 subprocess.check_call([
     "adb", "shell", "am", "start", "-W", "-n",
-    "io.github.vkrv.pinmover.locationclient/.ClientActivity",
+    "com.rzr2.pinmover.locationclient/.ClientActivity",
 ])
 deadline = time.time() + 20
 while time.time() < deadline:
@@ -573,7 +573,7 @@ subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"])
 time.sleep(0.6)
 subprocess.check_call([
     "adb", "shell", "am", "start", "-W", "-n",
-    "io.github.vkrv.pinmover.locationclient/.ClientActivity",
+    "com.rzr2.pinmover.locationclient/.ClientActivity",
 ])
 deadline = time.time() + 20
 while time.time() < deadline:
@@ -591,7 +591,7 @@ shot("joystick-overlay")
 if variant == "dark":
     shot("joystick-overlay-dark")
 
-subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "io.github.vkrv.pinmover/.tile.PinMoverTileService"])
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "com.rzr2.pinmover/.tile.PinMoverTileService"])
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-settings"])
 time.sleep(1.0)
 shot("quick-settings-tile")
@@ -624,7 +624,7 @@ spec.loader.exec_module(ui)
 
 command = [
     "adb", "shell", "am", "start", "-W", "-n",
-    "io.github.vkrv.pinmover/.MainActivity",
+    "com.rzr2.pinmover/.MainActivity",
     "--es", "pinmover_map_style_url", "https://127.0.0.1:1/unreachable-style.json",
     "--es", "pinmover_photon_base_url", "https://127.0.0.1:1",
 ]
@@ -745,7 +745,7 @@ ui.tap(tag="pinmover_nav_map")
 ui.wait_for(tag="pinmover_search")
 shot("map-idle-after-settings")
 PY
-  adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:io.github.vkrv.pinmover
+  adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.rzr2.pinmover
   sleep 1
   adb exec-out screencap -p > "$COMPACT_DIR/launcher-icon-compact.png"
   adb shell wm size reset || true

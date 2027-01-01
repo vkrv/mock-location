@@ -10,7 +10,7 @@ Do not create a production release from this document alone. Step 10 publishes t
 | --- | --- |
 | App name | PinMover: Fake GPS Location |
 | Default language | English (United States) |
-| Application id | `io.github.vkrv.pinmover` |
+| Application id | `com.rzr2.pinmover` |
 | Category | Tools |
 | Tags | mock location, GPS, developer tools |
 | Store listing contact email | `OWNER_CONTACT_EMAIL` (replace before submit) |

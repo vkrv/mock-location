@@ -1,0 +1,88 @@
+package com.rzr2.pinmover.ui.components
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import com.rzr2.pinmover.ui.theme.PinMoverExpressiveMotion
+import com.rzr2.pinmover.ui.theme.PinMoverThemeTokens
+import com.rzr2.pinmover.ui.theme.StopColors
+
+@Composable
+fun StartStopButton(
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    stop: Boolean = false,
+    testTag: String,
+) {
+    val spacing = PinMoverThemeTokens.spacing
+    val haptics = LocalHapticFeedback.current
+    PinMoverExpressiveMotion {
+        val scheme = MaterialTheme.colorScheme
+        val stopColors = StopColors.containerAndContent(
+            scheme,
+            darkTheme = scheme.surface.luminance() < 0.5f,
+        )
+        val colors = if (stop) {
+            ButtonDefaults.buttonColors(
+                containerColor = stopColors.first,
+                contentColor = stopColors.second,
+            )
+        } else {
+            ButtonDefaults.buttonColors()
+        }
+        Button(
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+            enabled = enabled && !loading,
+            colors = colors,
+            shape = RoundedCornerShape(percent = 50),
+            contentPadding = PaddingValues(
+                horizontal = spacing.startHorizontalPadding,
+                vertical = spacing.sm,
+            ),
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.startHeight)
+                .testTag(testTag)
+                .semantics {
+                    testTagsAsResourceId = true
+                    this.contentDescription = contentDescription
+                },
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.heightIn(max = 24.dp),
+                    color = if (stop) stopColors.second else MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
+            }
+        }
+    }
+}

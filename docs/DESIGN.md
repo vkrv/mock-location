@@ -1,6 +1,6 @@
 # PinMover design spec
 
-This is the visual and interaction spec for PinMover (`io.github.vkrv.pinmover`). Engineers should be able to build every screen from this document without inventing layout, copy tone, or component choices. Reliability behavior lives in [RELIABILITY.md](RELIABILITY.md). Step order and acceptance criteria live in [PLAN.md](PLAN.md).
+This is the visual and interaction spec for PinMover (`com.rzr2.pinmover`). Engineers should be able to build every screen from this document without inventing layout, copy tone, or component choices. Reliability behavior lives in [RELIABILITY.md](RELIABILITY.md). Step order and acceptance criteria live in [PLAN.md](PLAN.md).
 
 PinMover is a location testing and privacy tool. It uses Android's official mock location path: Developer options, `LocationManager` test providers, and `FusedLocationProviderClient` mock mode. The mock flag stays visible. The product does not hide detection, hook other apps, or position itself as a game cheat.
 
@@ -488,7 +488,7 @@ Decision: **Photon** at `https://photon.komoot.io` for typeahead and reverse lab
 Rules:
 
 - Debounce 300 ms. Cancel in-flight requests when the query changes.
-- Identify the app with User-Agent `PinMover/<version> (io.github.vkrv.pinmover)`.
+- Identify the app with User-Agent `PinMover/<version> (com.rzr2.pinmover)`.
 - Cache successful queries in memory for the session. Do not build a permanent geocoding database.
 - Bias results toward the current map center with `lat` and `lon`.
 - Reverse geocode only when the user selects a pin, not on every camera idle.

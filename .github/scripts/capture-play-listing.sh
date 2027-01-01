@@ -2,7 +2,7 @@
 # Capture Play phone screenshots and the location foreground-service demo video.
 set -euo pipefail
 
-PACKAGE="io.github.vkrv.pinmover"
+PACKAGE="com.rzr2.pinmover"
 DRIVER="$(dirname "$0")/ui-driver.py"
 SHOT_DIR="fastlane/metadata/android/en-US/images/phoneScreenshots"
 VIDEO_DIR="play-assets"
@@ -52,7 +52,7 @@ def complete_setup():
             return
         root = ui.dump_ui()
         packages = {node.attrib.get("package", "") for node in root.iter("node")}
-        if "io.github.vkrv.pinmover" not in packages:
+        if "com.rzr2.pinmover" not in packages:
             adb("shell", "input", "keyevent", "KEYCODE_BACK")
             ui.launch(night_mode="no")
             continue

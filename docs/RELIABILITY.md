@@ -274,16 +274,16 @@ Every PR still runs lint, unit tests, and assemble. Reliability instrumented tes
 
 | Test | APIs | How | Pass rule |
 | --- | --- | --- | --- |
-| Companion client sees mock, then restore after Stop | 29, 36, and 37 if the job exists | Existing `:locationclient` flow. `adb shell appops set io.github.vkrv.pinmover android:mock_location allow` | Mock observed, then a non-mock fix or provider restore after Stop. |
+| Companion client sees mock, then restore after Stop | 29, 36, and 37 if the job exists | Existing `:locationclient` flow. `adb shell appops set com.rzr2.pinmover android:mock_location allow` | Mock observed, then a non-mock fix or provider restore after Stop. |
 | Screen off | same | Start mock. `adb shell input keyevent KEYCODE_SLEEP`. Wait 60 s. Client samples again. `adb shell input keyevent KEYCODE_WAKEUP`. | Fresh mock timestamps continue while the screen is off. |
 | Doze | same | `adb shell dumpsys battery unplug`. `adb shell dumpsys deviceidle force-idle`. Wait 60 s. Sample. `adb shell dumpsys deviceidle unforce`. `adb shell dumpsys battery reset`. Source: [Doze testing](https://developer.android.com/training/monitoring-device-state/doze-standby). | Mock timestamps still advance during force-idle, or the test fails and the wake-lock / exemption decision is revisited. |
-| App Standby bucket | 29+ where the command exists | `adb shell am set-standby-bucket io.github.vkrv.pinmover rare` and also `restricted`. Sample. Then `adb shell am set-standby-bucket io.github.vkrv.pinmover active`. | A running foreground session keeps feeding. |
-| Inactive standby | same | `adb shell dumpsys battery unplug`. `adb shell am set-inactive io.github.vkrv.pinmover true`. Sample. Then set inactive false. | Running session keeps feeding. |
-| Process death | same | Start mock. `adb shell am crash io.github.vkrv.pinmover` or `adb shell run-as` is unnecessary if crash works. Relaunch the app. | Either the session resumes and the client still sees the mock, or cleanup restored the real location and the UI says the session stopped. A stuck mock with UI Idle fails. |
-| Low memory | same | `adb shell am send-trim-memory io.github.vkrv.pinmover RUNNING_CRITICAL`. On API 37, also note memory-limiter kills if they appear. | Session survives trim, or restores cleanly. |
-| Mock app revoked | same | Start mock. `adb shell appops set io.github.vkrv.pinmover android:mock_location deny`. | Session stops. UI shows recovery. Re-allow the app op and confirm Start works again. |
-| Location permission revoked | same | `adb shell pm revoke io.github.vkrv.pinmover android.permission.ACCESS_COARSE_LOCATION` while running. | Service stops. No crash loop. |
-| Notification permission denied | 33+ | `adb shell pm revoke io.github.vkrv.pinmover android.permission.POST_NOTIFICATIONS`. Start from the UI. | Session runs. Stop from the app restores location. |
+| App Standby bucket | 29+ where the command exists | `adb shell am set-standby-bucket com.rzr2.pinmover rare` and also `restricted`. Sample. Then `adb shell am set-standby-bucket com.rzr2.pinmover active`. | A running foreground session keeps feeding. |
+| Inactive standby | same | `adb shell dumpsys battery unplug`. `adb shell am set-inactive com.rzr2.pinmover true`. Sample. Then set inactive false. | Running session keeps feeding. |
+| Process death | same | Start mock. `adb shell am crash com.rzr2.pinmover` or `adb shell run-as` is unnecessary if crash works. Relaunch the app. | Either the session resumes and the client still sees the mock, or cleanup restored the real location and the UI says the session stopped. A stuck mock with UI Idle fails. |
+| Low memory | same | `adb shell am send-trim-memory com.rzr2.pinmover RUNNING_CRITICAL`. On API 37, also note memory-limiter kills if they appear. | Session survives trim, or restores cleanly. |
+| Mock app revoked | same | Start mock. `adb shell appops set com.rzr2.pinmover android:mock_location deny`. | Session stops. UI shows recovery. Re-allow the app op and confirm Start works again. |
+| Location permission revoked | same | `adb shell pm revoke com.rzr2.pinmover android.permission.ACCESS_COARSE_LOCATION` while running. | Service stops. No crash loop. |
+| Notification permission denied | 33+ | `adb shell pm revoke com.rzr2.pinmover android.permission.POST_NOTIFICATIONS`. Start from the UI. | Session runs. Stop from the app restores location. |
 | Reboot | optional in CI, required manually | `adb reboot` after a session, wait for boot. | Mocking is off. App launch does not auto-start. |
 
 CI soak: after Start, screen off, hold for **3 minutes**, sampling the companion client at least every 15 seconds. A longer soak does not belong on every pull request.

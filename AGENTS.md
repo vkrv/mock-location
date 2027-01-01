@@ -1,6 +1,6 @@
 # Agent notes for PinMover
 
-The GitHub repository is `mock-location`. The app name is PinMover. applicationId and namespace are `io.github.vkrv.pinmover`.
+The GitHub repository is `mock-location`. The app name is PinMover. applicationId and namespace are `com.rzr2.pinmover`.
 
 ## Product rules
 
@@ -27,8 +27,8 @@ bash .cursor/install-android-sdk.sh
 ./gradlew lintRelease assembleRelease bundleRelease assembleQa
 
 # Instrumented tests (emulator or device required)
-adb shell appops set io.github.vkrv.pinmover android:mock_location allow
-adb shell appops set io.github.vkrv.pinmover SYSTEM_ALERT_WINDOW allow
+adb shell appops set com.rzr2.pinmover android:mock_location allow
+adb shell appops set com.rzr2.pinmover SYSTEM_ALERT_WINDOW allow
 ./gradlew :app:connectedDebugAndroidTest
 ./gradlew :app:installDebug :setupcheck:installDebug :setupcheck:connectedDebugAndroidTest
 ./gradlew :app:installDebug :locationclient:installDebug :locationclient:connectedDebugAndroidTest
@@ -52,8 +52,8 @@ Artifacts: debug APK, location-client APK, unit/lint reports, instrumented repor
 
 ## Testing notes
 
-- Domain logic lives under `io.github.vkrv.pinmover.domain` and `io.github.vkrv.pinmover.engine` and should stay free of Android framework types when practical.
+- Domain logic lives under `com.rzr2.pinmover.domain` and `com.rzr2.pinmover.engine` and should stay free of Android framework types when practical.
 - First-screen UI tests use Compose test tags in `PinMoverTestTags`. Setup checks live in `SetupChecksTest` and change appops, permissions, and location with UiAutomation shell commands.
-- Separate-client mock tests live in `:locationclient` and need PinMover installed plus `adb shell appops set io.github.vkrv.pinmover android:mock_location allow`.
+- Separate-client mock tests live in `:locationclient` and need PinMover installed plus `adb shell appops set com.rzr2.pinmover android:mock_location allow`.
 - Permission-revoke setup checks live in `:setupcheck`, a separate UID, because `pm revoke` kills PinMover's process.
 - Fused-location tests need Google APIs emulator images, which CI already uses. Skip fused assertions only with an explicit log if Play services is unavailable.
