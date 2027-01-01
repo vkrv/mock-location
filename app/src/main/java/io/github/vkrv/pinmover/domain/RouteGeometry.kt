@@ -111,6 +111,33 @@ object RouteGeometry {
         )
     }
 
+    /**
+     * Destination reached by travelling [distanceMeters] from [from] along
+     * [bearingDegrees] (0 = north, 90 = east) on a spherical Earth.
+     */
+    fun destination(
+        from: GeoCoordinate,
+        bearingDegrees: Double,
+        distanceMeters: Double,
+    ): GeoCoordinate {
+        if (distanceMeters == 0.0) return from
+        val angular = distanceMeters / EARTH_RADIUS_METERS
+        val bearing = Math.toRadians(bearingDegrees)
+        val lat1 = Math.toRadians(from.latitude)
+        val lon1 = Math.toRadians(from.longitude)
+        val lat2 = asin(
+            sin(lat1) * cos(angular) + cos(lat1) * sin(angular) * cos(bearing),
+        )
+        val lon2 = lon1 + atan2(
+            sin(bearing) * sin(angular) * cos(lat1),
+            cos(angular) - sin(lat1) * sin(lat2),
+        )
+        return GeoCoordinate(
+            latitude = Math.toDegrees(lat2).coerceIn(GeoCoordinate.MIN_LATITUDE, GeoCoordinate.MAX_LATITUDE),
+            longitude = wrapLongitude(Math.toDegrees(lon2)),
+        )
+    }
+
     fun waypointIndexAt(points: List<GeoCoordinate>, distanceMeters: Double): Int {
         if (points.isEmpty()) return 0
         if (points.size == 1) return 1

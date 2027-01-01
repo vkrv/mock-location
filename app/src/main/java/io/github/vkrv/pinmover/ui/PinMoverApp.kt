@@ -44,11 +44,14 @@ import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.map.MapPreferences
+import io.github.vkrv.pinmover.overlay.OverlayPermission
+import io.github.vkrv.pinmover.overlay.OverlayPreferences
 import io.github.vkrv.pinmover.service.MockLocationService
 import io.github.vkrv.pinmover.setup.AndroidSetupChecker
 import io.github.vkrv.pinmover.setup.SetupIntents
 import io.github.vkrv.pinmover.setup.SetupPreferences
 import io.github.vkrv.pinmover.ui.home.MapHomeScreen
+import io.github.vkrv.pinmover.ui.overlay.OverlayRationaleScreen
 import io.github.vkrv.pinmover.ui.places.PlacesScreen
 import io.github.vkrv.pinmover.ui.routes.RouteEditorScreen
 import io.github.vkrv.pinmover.ui.routes.RoutesScreen
@@ -70,6 +73,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     val activity = context as? android.app.Activity
     val preferences = remember { SetupPreferences(context) }
     val mapPreferences = remember { MapPreferences(context) }
+    val overlayPreferences = remember { OverlayPreferences(context) }
     val placesRepository = remember { PinMoverApplication.repository(context) }
     val routesRepository = remember { PinMoverApplication.routes(context) }
     val checker = remember { AndroidSetupChecker(context, preferences) }
@@ -95,6 +99,8 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     var importError by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingRouteStart by remember { mutableStateOf<SavedRoute?>(null) }
     var activeRouteWaypoints by remember { mutableStateOf<List<GeoCoordinate>>(emptyList()) }
+    var overlayRationaleOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingJoystickAfterOverlay by rememberSaveable { mutableStateOf(false) }
 
     val engineStatus by MockEngineStore.status.collectAsStateWithLifecycle()
     val playback by PlaybackStore.state.collectAsStateWithLifecycle()
@@ -128,6 +134,21 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 refreshSetup()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && pendingJoystickAfterOverlay) {
+                if (OverlayPermission.canDraw(context)) {
+                    overlayRationaleOpen = false
+                    pendingJoystickAfterOverlay = false
+                    MockLocationService.startJoystick(context)
+                    MockLocationService.notifyOverlaysChanged(context)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -276,8 +297,24 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                 if (DebugLaunch.playbackPaused) {
                     MockLocationService.pause(context)
                 }
+                if (DebugLaunch.widgetCollapsed) {
+                    overlayPreferences.widgetCollapsed = true
+                    MockLocationService.notifyOverlaysChanged(context)
+                }
             }
         }
+        if (DebugLaunch.overlayRationale) {
+            overlayRationaleOpen = true
+        }
+    }
+
+    fun requestJoystick() {
+        if (!OverlayPermission.canDraw(context)) {
+            overlayRationaleOpen = true
+            pendingJoystickAfterOverlay = true
+            return
+        }
+        MockLocationService.startJoystick(context)
     }
 
     fun neededPermissions(): List<String> = buildList {
@@ -307,6 +344,26 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
             pendingStartLon = coordinate.longitude
             pendingRouteStart = null
             permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    LaunchedEffect(evaluation.ready) {
+        if (DebugLaunch.startJoystick) {
+            delay(400)
+            val pin = mapPreferences.lastPin() ?: GeoCoordinate(48.8584, 2.2945)
+            if (MockEngineStore.current() !is MockEngineStatus.Running) {
+                mapPreferences.savePin(pin, mapPreferences.lastLabel())
+                requestPermissionsThenStart(pin)
+                delay(900)
+            }
+            requestJoystick()
+        }
+        val host = activity as? io.github.vkrv.pinmover.MainActivity
+        if (host?.tileStart == true) {
+            val pin = mapPreferences.lastPin()
+            if (pin != null && evaluation.ready) {
+                requestPermissionsThenStart(pin)
+            }
         }
     }
 
@@ -391,7 +448,22 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
             routeEditorOpen = false
             editingRouteId = 0L
         }
-        if (gate == AppGate.Setup.name) {
+        BackHandler(enabled = overlayRationaleOpen) {
+            overlayRationaleOpen = false
+            pendingJoystickAfterOverlay = false
+        }
+        if (overlayRationaleOpen) {
+            OverlayRationaleScreen(
+                onAllow = {
+                    pendingJoystickAfterOverlay = pendingJoystickAfterOverlay || overlayPreferences.joystickEnabled
+                    SetupIntents.launch(context, OverlayPermission.settingsIntent(context))
+                },
+                onNotNow = {
+                    overlayRationaleOpen = false
+                    pendingJoystickAfterOverlay = false
+                },
+            )
+        } else if (gate == AppGate.Setup.name) {
             GuidedSetupScreen(
                 step = SetupStep.valueOf(setupStep),
                 facts = facts,
@@ -465,6 +537,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                         onPlaybackRate = { MockLocationService.setRate(context, it) },
                         onPlaybackSeek = { MockLocationService.seekProgress(context, it) },
                         onPlaybackHoldScan = { MockLocationService.holdScan(context, it) },
+                        onOpenJoystick = { requestJoystick() },
                         pinReloadNonce = pinReloadNonce,
                         favorite = currentPinFavorite,
                         onToggleFavorite = { coordinate, label ->
@@ -533,6 +606,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                     else -> SettingsScreen(
                         onOpenSetup = { openSetup(evaluation.firstIncompleteStep) },
                         onOpenLicenses = { licensesOpen = true },
+                        onRequestOverlay = { overlayRationaleOpen = true },
                     )
                 }
             }

@@ -81,6 +81,7 @@ fun MapHomeScreen(
     onPlaybackRate: (Double) -> Unit = {},
     onPlaybackSeek: (Float) -> Unit = {},
     onPlaybackHoldScan: (io.github.vkrv.pinmover.engine.ScanDirection?) -> Unit = {},
+    onOpenJoystick: () -> Unit = {},
 ) {
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
@@ -376,6 +377,7 @@ fun MapHomeScreen(
                     onSeek = onPlaybackSeek,
                     onHoldScan = onPlaybackHoldScan,
                     onStop = onStop,
+                    onOpenJoystick = onOpenJoystick,
                 )
             } else {
                 SelectedPinSheet(
@@ -406,6 +408,7 @@ fun MapHomeScreen(
                         pendingLat = null
                         pendingLon = null
                     },
+                    onOpenJoystick = onOpenJoystick,
                 )
             }
         }

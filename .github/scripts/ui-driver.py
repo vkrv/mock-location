@@ -11,13 +11,43 @@ def adb(*args):
     return subprocess.check_output(["adb", *args], text=True)
 
 
+def overlay_dump_text():
+    commands = [
+        ["adb", "shell", "cat", "/sdcard/Android/data/io.github.vkrv.pinmover/files/overlay-ui.xml"],
+        ["adb", "shell", "run-as", "io.github.vkrv.pinmover", "cat", "files/overlay-ui.xml"],
+    ]
+    for command in commands:
+        try:
+            xml = subprocess.check_output(command, text=True, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            continue
+        if xml.strip():
+            return xml
+    return ""
+
+
+def dump_overlays():
+    xml = overlay_dump_text()
+    if not xml.strip():
+        return None
+    try:
+        return ET.fromstring(xml)
+    except ET.ParseError:
+        return None
+
+
 def dump_ui():
     subprocess.check_call(
         ["adb", "shell", "uiautomator", "dump", "/sdcard/uidump.xml"],
         stdout=subprocess.DEVNULL,
     )
     xml = subprocess.check_output(["adb", "exec-out", "cat", "/sdcard/uidump.xml"])
-    return ET.fromstring(xml)
+    root = ET.fromstring(xml)
+    overlay = dump_overlays()
+    if overlay is not None:
+        for node in overlay.iter("node"):
+            root.append(node)
+    return root
 
 
 def bounds_center(node):
@@ -31,11 +61,13 @@ def bounds_center(node):
 def find_node(root, tag=None, text=None):
     for node in root.iter("node"):
         resource_id = node.attrib.get("resource-id", "")
+        content_desc = node.attrib.get("content-desc", "")
         if tag and (
             resource_id == tag
             or resource_id.endswith("/" + tag)
             or resource_id.endswith(":" + tag)
-            or node.attrib.get("content-desc") == tag
+            or content_desc == tag
+            or tag in content_desc
         ):
             return node
         if text and node.attrib.get("text") == text:

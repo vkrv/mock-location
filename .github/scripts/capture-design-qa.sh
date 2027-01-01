@@ -362,6 +362,15 @@ def launch_extra(*pairs):
     subprocess.check_call(command)
     time.sleep(1.2)
 
+def wait_for_editor_map(timeout=32):
+    ui.wait_for(tag="pinmover_route_editor", timeout=20)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
+            time.sleep(1.5)
+            return
+        time.sleep(0.4)
+
 ui.force_stop()
 ui.launch(night_mode=night_mode)
 ui.wait_for(tag="pinmover_search")
@@ -369,7 +378,7 @@ ui.tap(tag="pinmover_nav_routes")
 ui.wait_for(tag="pinmover_routes")
 shot("routes-empty")
 ui.tap(tag="pinmover_route_new")
-ui.wait_for(tag="pinmover_route_editor")
+wait_for_editor_map()
 shot("route-editor")
 ui.tap(tag="pinmover_route_add_coordinates")
 ui.wait_for(tag="pinmover_latitude")
@@ -386,7 +395,7 @@ shot("route-editor-waypoints")
 
 ui.force_stop()
 launch_extra("--ez", "pinmover_seed_route", "true")
-ui.wait_for(tag="pinmover_route_editor", timeout=20)
+wait_for_editor_map()
 shot("route-editor-seeded")
 subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
 ui.wait_for(tag="pinmover_routes")
@@ -421,6 +430,129 @@ shot("notification-playback")
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
 if ui.exists(tag="pinmover_stop"):
     ui.tap(tag="pinmover_stop")
+PY
+
+  # Step 7 overlays, rationale, tile, and revised editor.
+  ./gradlew --no-daemon :locationclient:installDebug
+  adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow || true
+  python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
+import importlib.util
+import subprocess
+import sys
+import time
+
+out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+def shot(name, wait=0.8):
+    time.sleep(wait)
+    ui.screenshot(f"{out_dir}/{name}-{variant}.png")
+
+def launch_extra(*pairs):
+    command = [
+        "adb", "shell", "am", "start", "-W", "-n",
+        "io.github.vkrv.pinmover/.MainActivity",
+    ]
+    if night_mode in ("yes", "no"):
+        command.extend(["--es", "pinmover_night_mode", night_mode])
+    command.extend(pairs)
+    subprocess.check_call(command)
+    time.sleep(1.2)
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_overlay_rationale", "true")
+ui.wait_for(tag="pinmover_overlay_rationale", timeout=20)
+shot("overlay-rationale")
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_seed_route", "true")
+deadline = time.time() + 32
+ui.wait_for(tag="pinmover_route_editor", timeout=20)
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
+        time.sleep(1.5)
+        break
+    time.sleep(0.4)
+shot("route-editor-revised")
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_start_route", "true", "--es", "pinmover_playback_rate", "2.0")
+ui.wait_for(tag="pinmover_playback_sheet", timeout=20)
+time.sleep(1.0)
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"])
+time.sleep(0.6)
+subprocess.check_call([
+    "adb", "shell", "am", "start", "-W", "-n",
+    "io.github.vkrv.pinmover.locationclient/.ClientActivity",
+])
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_widget") or ui.exists(tag="pinmover_widget_pause"):
+        break
+    time.sleep(0.4)
+else:
+    root = ui.dump_ui()
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    descs = [node.attrib.get("content-desc", "") for node in root.iter("node") if node.attrib.get("content-desc")]
+    windows = subprocess.check_output(["adb", "shell", "dumpsys", "window", "windows"], text=True)
+    overlay_lines = [line.strip() for line in windows.splitlines() if "pinmover" in line.lower() or "APPLICATION_OVERLAY" in line or "ty=2038" in line]
+    raise SystemExit(
+        "Playback widget did not appear over the other app "
+        f"ids={ids[:40]} descs={descs[:20]} windows={overlay_lines[:12]} "
+        f"overlay_dump={ui.overlay_dump_text()[:500]!r}"
+    )
+shot("widget-expanded-over-app")
+ui.tap(tag="pinmover_widget_collapse")
+deadline = time.time() + 10
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_widget_puck"):
+        break
+    time.sleep(0.4)
+else:
+    raise SystemExit("Collapsed playback puck did not appear")
+shot("widget-collapsed-over-app")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-notifications"])
+time.sleep(1.0)
+shot("notification-playback-redesign")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
+
+ui.force_stop()
+launch_extra("--ez", "pinmover_start_joystick", "true")
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_joystick") or ui.exists(tag="pinmover_joystick_pad"):
+        break
+    time.sleep(0.4)
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_HOME"])
+time.sleep(0.6)
+subprocess.check_call([
+    "adb", "shell", "am", "start", "-W", "-n",
+    "io.github.vkrv.pinmover.locationclient/.ClientActivity",
+])
+deadline = time.time() + 20
+while time.time() < deadline:
+    if ui.exists(tag="pinmover_joystick") or ui.exists(tag="pinmover_joystick_pad"):
+        break
+    time.sleep(0.4)
+else:
+    root = ui.dump_ui()
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise SystemExit(
+        f"Joystick overlay did not appear over the other app ids={ids[:40]} "
+        f"overlay_dump={ui.overlay_dump_text()[:500]!r}"
+    )
+shot("joystick-overlay")
+
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "io.github.vkrv.pinmover/.tile.PinMoverTileService"])
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-settings"])
+time.sleep(1.0)
+shot("quick-settings-tile")
+subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
+if ui.exists(tag="pinmover_stop"):
+    ui.tap(tag="pinmover_stop")
+subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
 PY
 
   # Offline / tile-failure fallback, forced with unreachable endpoints.
@@ -463,6 +595,8 @@ PY
 
 ./gradlew --no-daemon :app:installDebug
 adb wait-for-device
+# Keep overlays off for the earlier map and playback captures.
+adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW deny || true
 
 for variant in light dark font2; do
   case "$variant" in

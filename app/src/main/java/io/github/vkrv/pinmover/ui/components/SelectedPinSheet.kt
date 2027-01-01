@@ -48,6 +48,7 @@ fun SelectedPinSheet(
     onCancelMove: () -> Unit,
     favorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
+    onOpenJoystick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = PinMoverThemeTokens.spacing
@@ -187,17 +188,27 @@ fun SelectedPinSheet(
                     onClick = onFinishSetup,
                     testTag = PinMoverTestTags.FINISH_SETUP,
                 )
-                running -> StartStopButton(
-                    label = stringResource(R.string.stop_and_restore),
-                    contentDescription = stringResource(
-                        R.string.stop_content_description,
-                        pin?.let(CoordinateFormatter::formatPair).orEmpty(),
-                    ),
-                    onClick = onStop,
-                    stop = true,
-                    loading = engineStatus is MockEngineStatus.Starting,
-                    testTag = PinMoverTestTags.STOP,
-                )
+                running -> {
+                    TextButton(
+                        onClick = onOpenJoystick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(PinMoverTestTags.JOYSTICK_ENTRY),
+                    ) {
+                        Text(stringResource(R.string.joystick_entry))
+                    }
+                    StartStopButton(
+                        label = stringResource(R.string.stop_and_restore),
+                        contentDescription = stringResource(
+                            R.string.stop_content_description,
+                            pin?.let(CoordinateFormatter::formatPair).orEmpty(),
+                        ),
+                        onClick = onStop,
+                        stop = true,
+                        loading = engineStatus is MockEngineStatus.Starting,
+                        testTag = PinMoverTestTags.STOP,
+                    )
+                }
                 else -> StartStopButton(
                     label = stringResource(R.string.start_mock_location),
                     contentDescription = stringResource(

@@ -60,6 +60,7 @@ fun RoutePlaybackBar(
     onSeek: (Float) -> Unit,
     onHoldScan: (ScanDirection?) -> Unit,
     onStop: () -> Unit,
+    onOpenJoystick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = PinMoverThemeTokens.spacing
@@ -174,6 +175,14 @@ fun RoutePlaybackBar(
                             .testTag(PinMoverTestTags.PLAYBACK_RATE),
                     )
                 }
+            }
+            androidx.compose.material3.TextButton(
+                onClick = onOpenJoystick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(PinMoverTestTags.JOYSTICK_ENTRY),
+            ) {
+                Text(stringResource(R.string.joystick_entry))
             }
             StartStopButton(
                 label = stringResource(R.string.stop_and_restore),

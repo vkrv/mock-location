@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
 
     private fun applyDebugLaunchHooks() {
         DebugLaunch.clear()
+        tileStart = intent.getBooleanExtra(EXTRA_TILE_START, false)
         if (!isDebuggable()) return
         DebugLaunch.openRoutes = intent.getBooleanExtra(DebugLaunch.EXTRA_OPEN_ROUTES, false) ||
             intent.getStringExtra(DebugLaunch.EXTRA_OPEN_ROUTES) == "true"
@@ -62,6 +63,12 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra(DebugLaunch.EXTRA_PLAYBACK_PAUSED) == "true"
         DebugLaunch.playbackRate = intent.getStringExtra(DebugLaunch.EXTRA_PLAYBACK_RATE)?.toDoubleOrNull()
             ?: intent.getDoubleExtra(DebugLaunch.EXTRA_PLAYBACK_RATE, Double.NaN).takeIf { !it.isNaN() }
+        DebugLaunch.overlayRationale = intent.getBooleanExtra(DebugLaunch.EXTRA_OVERLAY_RATIONALE, false) ||
+            intent.getStringExtra(DebugLaunch.EXTRA_OVERLAY_RATIONALE) == "true"
+        DebugLaunch.startJoystick = intent.getBooleanExtra(DebugLaunch.EXTRA_START_JOYSTICK, false) ||
+            intent.getStringExtra(DebugLaunch.EXTRA_START_JOYSTICK) == "true"
+        DebugLaunch.widgetCollapsed = intent.getBooleanExtra(DebugLaunch.EXTRA_WIDGET_COLLAPSED, false) ||
+            intent.getStringExtra(DebugLaunch.EXTRA_WIDGET_COLLAPSED) == "true"
     }
 
     private fun isDebuggable(): Boolean =
@@ -75,5 +82,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SEED_ROUTE = DebugLaunch.EXTRA_SEED_ROUTE
         const val EXTRA_START_ROUTE = DebugLaunch.EXTRA_START_ROUTE
         const val EXTRA_GPX_ERROR = DebugLaunch.EXTRA_GPX_ERROR
+        const val EXTRA_TILE_START = "pinmover_tile_start"
     }
+
+    var tileStart: Boolean = false
+        private set
 }

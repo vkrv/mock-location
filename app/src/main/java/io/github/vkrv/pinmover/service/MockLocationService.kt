@@ -1,28 +1,25 @@
 package io.github.vkrv.pinmover.service
 
 import android.annotation.SuppressLint
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
-import android.widget.RemoteViews
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import io.github.vkrv.pinmover.MainActivity
 import io.github.vkrv.pinmover.R
-import io.github.vkrv.pinmover.domain.CoordinateFormatter
 import io.github.vkrv.pinmover.domain.GeoCoordinate
+import io.github.vkrv.pinmover.engine.JoystickController
+import io.github.vkrv.pinmover.engine.JoystickStore
 import io.github.vkrv.pinmover.engine.MockEngineEvent
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
@@ -33,13 +30,19 @@ import io.github.vkrv.pinmover.engine.PlaybackController
 import io.github.vkrv.pinmover.engine.PlaybackFix
 import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.engine.ScanDirection
+import io.github.vkrv.pinmover.overlay.OverlayDump
+import io.github.vkrv.pinmover.overlay.OverlayPreferences
+import io.github.vkrv.pinmover.overlay.SessionOverlayController
 
 /**
  * Foreground service that keeps feeding the chosen coordinate while mocking.
  *
- * Started only from an explicit user action in [MainActivity]. Stop removes
- * test providers and fused mock mode so the real location returns. Route
- * playback stays on this same 1 Hz loop.
+ * Started only from an explicit user action in [io.github.vkrv.pinmover.MainActivity]
+ * or, when a location foreground-service start is legal, from the Quick
+ * Settings tile. Stop removes test providers and fused mock mode so the real
+ * location returns. Route playback and joystick movement stay on this same
+ * 1 Hz loop. Floating overlays are hosted here so they survive leaving the
+ * activity and rotating the screen.
  */
 class MockLocationService : Service() {
     private val schedule = MockUpdateSchedule()
@@ -50,7 +53,10 @@ class MockLocationService : Service() {
     private var lastEmitElapsedMs: Long? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var sessionStore: MockSessionStore
+    private lateinit var overlayPreferences: OverlayPreferences
+    private var overlays: SessionOverlayController? = null
     private var playback: PlaybackController? = null
+    private var joystick: JoystickController? = null
     private var routeName: String = ""
     private var routeId: Long = 0L
     private var lastFix: PlaybackFix? = null
@@ -68,6 +74,7 @@ class MockLocationService : Service() {
                     MockEngineEvent.FusedMockChanged(fusedMockActive = activeEngine.fusedMockActive),
                 )
                 updateNotification()
+                overlays?.refresh()
             } catch (error: SecurityException) {
                 handleSecurityFailure()
                 return
@@ -90,6 +97,9 @@ class MockLocationService : Service() {
         workerThread = HandlerThread("pinmover-mock-engine").apply { start() }
         worker = Handler(workerThread.looper)
         sessionStore = MockSessionStore(this)
+        overlayPreferences = OverlayPreferences(this)
+        overlays = SessionOverlayController(this)
+        OverlayDump.clear(this)
         createNotificationChannel()
     }
 
@@ -135,6 +145,32 @@ class MockLocationService : Service() {
                     if (controller.paused) controller.resume() else controller.pause()
                 }
             }
+            ACTION_JOYSTICK_START -> worker.post { startJoystick() }
+            ACTION_JOYSTICK_VECTOR -> {
+                val x = intent.getFloatExtra(EXTRA_VECTOR_X, 0f)
+                val y = intent.getFloatExtra(EXTRA_VECTOR_Y, 0f)
+                worker.post { joystick?.setVector(x, y) }
+            }
+            ACTION_JOYSTICK_SPEED -> {
+                val speed = intent.getDoubleExtra(EXTRA_SPEED_MPS, overlayPreferences.defaultSpeedMps)
+                worker.post {
+                    overlayPreferences.defaultSpeedMps = speed
+                    joystick?.setSpeed(speed)
+                    joystick?.snapshot()?.let { JoystickStore.publish(it, playback != null) }
+                    overlays?.refresh()
+                }
+            }
+            ACTION_JOYSTICK_CLOSE -> worker.post { closeJoystick(convertToFixed = true) }
+            ACTION_RESUME_ROUTE -> worker.post { resumeRouteFromJoystick() }
+            ACTION_SHOW_CONTROLS -> {
+                overlayPreferences.widgetClosed = false
+                overlays?.refresh()
+                updateNotification()
+            }
+            ACTION_OVERLAYS_CHANGED -> {
+                overlays?.rebuild()
+                updateNotification()
+            }
             else -> stopSelf()
         }
         return START_NOT_STICKY
@@ -142,8 +178,15 @@ class MockLocationService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlays?.onConfigurationChanged()
+    }
+
     override fun onDestroy() {
         worker.removeCallbacksAndMessages(null)
+        overlays?.destroy()
+        OverlayDump.clear(this)
         cleanupEngine()
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting ||
@@ -159,6 +202,7 @@ class MockLocationService : Service() {
         playback = null
         lastFix = null
         PlaybackStore.clear()
+        closeJoystick(convertToFixed = false)
         if (MockEngineStore.current() is MockEngineStatus.Running) {
             coordinate = target
             sessionStore.markActive(target)
@@ -187,6 +231,10 @@ class MockLocationService : Service() {
         val reverse = intent.getBooleanExtra(EXTRA_REVERSE, false)
         routeName = intent.getStringExtra(EXTRA_ROUTE_NAME).orEmpty().ifBlank { "Route" }
         routeId = intent.getLongExtra(EXTRA_ROUTE_ID, 0L)
+        closeJoystick(convertToFixed = false)
+        overlayPreferences.widgetClosed = false
+        overlayPreferences.widgetCollapsed = false
+        overlayPreferences.joystickCollapsed = false
         val controller = PlaybackController(waypoints, speed, loop, reverse).also {
             it.play()
             playback = it
@@ -202,6 +250,7 @@ class MockLocationService : Service() {
                 try {
                     engine?.pushOnce(first.coordinate, first.speedMps, first.bearingDegrees)
                     MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(first.coordinate))
+                    overlays?.refresh()
                 } catch (error: SecurityException) {
                     handleSecurityFailure()
                 }
@@ -211,6 +260,7 @@ class MockLocationService : Service() {
         beginSession(first.coordinate) { started ->
             started.start(first.coordinate, first.speedMps, first.bearingDegrees)
         }
+        overlays?.refresh()
     }
 
     private fun beginSession(
@@ -238,6 +288,7 @@ class MockLocationService : Service() {
                 MockEngineStore.onEvent(
                     MockEngineEvent.StartSucceeded(fusedMockActive = started.fusedMockActive),
                 )
+                overlays?.refresh()
                 worker.postDelayed(tick, schedule.intervalMs)
             } catch (error: SecurityException) {
                 handleSecurityFailure()
@@ -252,6 +303,13 @@ class MockLocationService : Service() {
     }
 
     private fun nextSample(): MotionSample {
+        val stick = joystick
+        if (stick != null) {
+            val fix = stick.tick(SystemClock.elapsedRealtime())
+            JoystickStore.publish(fix, routePausedForJoystick = playback != null)
+            coordinate = fix.coordinate
+            return MotionSample(fix.coordinate, fix.speedMps, fix.bearingDegrees)
+        }
         val controller = playback
         if (controller != null) {
             val fix = controller.tick(SystemClock.elapsedRealtime())
@@ -265,6 +323,7 @@ class MockLocationService : Service() {
 
     private fun playbackCommand(block: (PlaybackController) -> Unit) {
         val controller = playback ?: return
+        if (joystick != null) return
         block(controller)
         val fix = controller.snapshot()
         lastFix = fix
@@ -274,6 +333,68 @@ class MockLocationService : Service() {
             engine?.pushOnce(fix.coordinate, fix.speedMps, fix.bearingDegrees)
             MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(fix.coordinate))
             updateNotification()
+            overlays?.refresh()
+        } catch (error: SecurityException) {
+            handleSecurityFailure()
+        }
+    }
+
+    private fun startJoystick() {
+        val start = coordinate ?: return
+        playback?.pause()
+        playback?.snapshot()?.let { lastFix = it; PlaybackStore.publish(routeName, routeId, it) }
+        val controller = JoystickController(start, overlayPreferences.defaultSpeedMps)
+        joystick = controller
+        overlayPreferences.joystickEnabled = true
+        JoystickStore.publish(controller.snapshot(), routePausedForJoystick = playback != null)
+        try {
+            engine?.pushOnce(start, 0f, 0f)
+            updateNotification()
+            overlays?.refresh()
+        } catch (error: SecurityException) {
+            handleSecurityFailure()
+        }
+    }
+
+    private fun closeJoystick(convertToFixed: Boolean) {
+        val held = joystick?.coordinate ?: coordinate
+        joystick?.hold()
+        joystick = null
+        JoystickStore.clear()
+        overlayPreferences.joystickEnabled = false
+        overlayPreferences.joystickCollapsed = false
+        if (convertToFixed && held != null) {
+            playback = null
+            lastFix = null
+            PlaybackStore.clear()
+            coordinate = held
+            sessionStore.markActive(held)
+            try {
+                engine?.pushOnce(held, 0f, 0f)
+                MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(held))
+            } catch (error: SecurityException) {
+                handleSecurityFailure()
+            }
+        }
+        updateNotification()
+        overlays?.refresh()
+    }
+
+    private fun resumeRouteFromJoystick() {
+        val controller = playback ?: return
+        joystick?.hold()
+        joystick = null
+        JoystickStore.clear()
+        overlayPreferences.joystickEnabled = false
+        controller.resume()
+        val fix = controller.snapshot()
+        lastFix = fix
+        PlaybackStore.publish(routeName, routeId, fix)
+        coordinate = fix.coordinate
+        try {
+            engine?.pushOnce(fix.coordinate, fix.speedMps, fix.bearingDegrees)
+            updateNotification()
+            overlays?.refresh()
         } catch (error: SecurityException) {
             handleSecurityFailure()
         }
@@ -322,7 +443,11 @@ class MockLocationService : Service() {
         lastEmitElapsedMs = null
         playback = null
         lastFix = null
+        joystick = null
         PlaybackStore.clear()
+        JoystickStore.clear()
+        overlayPreferences.clearSessionUi()
+        overlays?.destroy()
         sessionStore.clear()
         releaseWakeLock()
     }
@@ -354,8 +479,8 @@ class MockLocationService : Service() {
         }
         ServiceCompat.startForeground(
             this,
-            NOTIFICATION_ID,
-            buildNotification(target),
+            MockNotificationFactory.NOTIFICATION_ID,
+            MockNotificationFactory.build(this, target, routeName, lastFix),
             type,
         )
     }
@@ -368,69 +493,16 @@ class MockLocationService : Service() {
     private fun updateNotification() {
         val target = coordinate ?: return
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, buildNotification(target))
-    }
-
-    private fun buildNotification(target: GeoCoordinate): Notification {
-        val openApp = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        manager.notify(
+            MockNotificationFactory.NOTIFICATION_ID,
+            MockNotificationFactory.build(this, target, routeName, lastFix),
         )
-        val stop = servicePendingIntent(1, ACTION_STOP)
-        val text = lastFix?.let { fix ->
-            getString(
-                R.string.notification_text_route,
-                CoordinateFormatter.formatPair(fix.coordinate),
-                (fix.progress * 100).toInt(),
-            )
-        } ?: getString(R.string.notification_text, CoordinateFormatter.formatPair(target))
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_pinmover)
-            .setContentTitle(getString(R.string.notification_title))
-            .setContentText(text)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(openApp)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        // Stop stays the standard notification action. Route playback adds a
-        // custom view for Rewind, Pause/Resume, and Fast-forward so those
-        // labels stay readable at 200% font and Stop is not repeated.
-        builder.addAction(0, getString(R.string.stop_mocking), stop)
-        if (playback != null) {
-            val paused = lastFix?.paused == true
-            val rewind = servicePendingIntent(2, ACTION_REWIND)
-            val togglePause = servicePendingIntent(3, ACTION_TOGGLE_PAUSE)
-            val fastForward = servicePendingIntent(4, ACTION_FAST_FORWARD)
-            val pauseLabel = getString(if (paused) R.string.playback_resume else R.string.playback_pause)
-            val controls = RemoteViews(packageName, R.layout.notification_route_playback).apply {
-                setTextViewText(R.id.notification_pause, pauseLabel)
-                setOnClickPendingIntent(R.id.notification_rewind, rewind)
-                setOnClickPendingIntent(R.id.notification_pause, togglePause)
-                setOnClickPendingIntent(R.id.notification_fast_forward, fastForward)
-            }
-            builder
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(controls)
-                .setCustomBigContentView(controls)
-        }
-        return builder.build()
     }
-
-    private fun servicePendingIntent(requestCode: Int, action: String): PendingIntent =
-        PendingIntent.getService(
-            this,
-            requestCode,
-            Intent(this, MockLocationService::class.java).setAction(action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
 
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
-            CHANNEL_ID,
+            MockNotificationFactory.CHANNEL_ID,
             getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
@@ -464,6 +536,13 @@ class MockLocationService : Service() {
         const val ACTION_SET_RATE = "io.github.vkrv.pinmover.action.SET_ROUTE_RATE"
         const val ACTION_SEEK_PROGRESS = "io.github.vkrv.pinmover.action.SEEK_ROUTE"
         const val ACTION_HOLD_SCAN = "io.github.vkrv.pinmover.action.HOLD_SCAN_ROUTE"
+        const val ACTION_JOYSTICK_START = "io.github.vkrv.pinmover.action.JOYSTICK_START"
+        const val ACTION_JOYSTICK_VECTOR = "io.github.vkrv.pinmover.action.JOYSTICK_VECTOR"
+        const val ACTION_JOYSTICK_SPEED = "io.github.vkrv.pinmover.action.JOYSTICK_SPEED"
+        const val ACTION_JOYSTICK_CLOSE = "io.github.vkrv.pinmover.action.JOYSTICK_CLOSE"
+        const val ACTION_RESUME_ROUTE = "io.github.vkrv.pinmover.action.RESUME_ROUTE_FROM_JOYSTICK"
+        const val ACTION_SHOW_CONTROLS = "io.github.vkrv.pinmover.action.SHOW_CONTROLS"
+        const val ACTION_OVERLAYS_CHANGED = "io.github.vkrv.pinmover.action.OVERLAYS_CHANGED"
         const val EXTRA_LATITUDE = "latitude"
         const val EXTRA_LONGITUDE = "longitude"
         const val EXTRA_ROUTE_LATS = "route_lats"
@@ -476,8 +555,8 @@ class MockLocationService : Service() {
         const val EXTRA_RATE = "rate"
         const val EXTRA_PROGRESS = "progress"
         const val EXTRA_SCAN_DIRECTION = "scan_direction"
-        private const val CHANNEL_ID = "pinmover_mock_location"
-        private const val NOTIFICATION_ID = 1001
+        const val EXTRA_VECTOR_X = "vector_x"
+        const val EXTRA_VECTOR_Y = "vector_y"
         private const val WAKE_LOCK_TAG = "pinmover:mock-session"
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
 
@@ -545,6 +624,31 @@ class MockLocationService : Service() {
                     .putExtra(EXTRA_SCAN_DIRECTION, direction?.name),
             )
         }
+
+        fun startJoystick(context: Context) = send(context, ACTION_JOYSTICK_START)
+
+        fun joystickVector(context: Context, x: Float, y: Float) {
+            context.startService(
+                Intent(context, MockLocationService::class.java)
+                    .setAction(ACTION_JOYSTICK_VECTOR)
+                    .putExtra(EXTRA_VECTOR_X, x)
+                    .putExtra(EXTRA_VECTOR_Y, y),
+            )
+        }
+
+        fun joystickSpeed(context: Context, speedMps: Double) {
+            context.startService(
+                Intent(context, MockLocationService::class.java)
+                    .setAction(ACTION_JOYSTICK_SPEED)
+                    .putExtra(EXTRA_SPEED_MPS, speedMps),
+            )
+        }
+
+        fun closeJoystick(context: Context) = send(context, ACTION_JOYSTICK_CLOSE)
+
+        fun resumeRouteFromJoystick(context: Context) = send(context, ACTION_RESUME_ROUTE)
+
+        fun notifyOverlaysChanged(context: Context) = send(context, ACTION_OVERLAYS_CHANGED)
 
         private fun send(context: Context, action: String) {
             context.startService(Intent(context, MockLocationService::class.java).setAction(action))

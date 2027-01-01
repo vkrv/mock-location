@@ -143,6 +143,7 @@ class FavoriteStartClientTest {
         shell("settings put secure location_mode 3")
         shell("cmd location set-location-enabled true")
         shell("appops set $PINMOVER_PACKAGE android:mock_location allow")
+        shell("appops set $PINMOVER_PACKAGE SYSTEM_ALERT_WINDOW deny")
         shell("pm grant $PINMOVER_PACKAGE android.permission.ACCESS_COARSE_LOCATION")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             shell("pm grant $CLIENT_PACKAGE android.permission.ACCESS_BACKGROUND_LOCATION")
