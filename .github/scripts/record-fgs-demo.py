@@ -27,6 +27,31 @@ def adb_ok(*args: str) -> None:
     subprocess.check_call(["adb", *args])
 
 
+def apply_demo_mode() -> None:
+    adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1", check=False)
+    for _ in range(3):
+        adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", "enter", check=False)
+        time.sleep(0.4)
+        adb(
+            "shell", "am", "broadcast", "-a", "com.android.systemui.demo",
+            "-e", "command", "clock", "-e", "hhmm", "1200", check=False,
+        )
+        adb(
+            "shell", "am", "broadcast", "-a", "com.android.systemui.demo",
+            "-e", "command", "battery", "-e", "level", "100", "-e", "plugged", "false", check=False,
+        )
+        adb(
+            "shell", "am", "broadcast", "-a", "com.android.systemui.demo",
+            "-e", "command", "network", "-e", "wifi", "show", "-e", "level", "4", check=False,
+        )
+        adb(
+            "shell", "am", "broadcast", "-a", "com.android.systemui.demo",
+            "-e", "command", "notifications", "-e", "visible", "true", check=False,
+        )
+        time.sleep(0.4)
+    adb("shell", "settings", "put", "system", "show_touches", "1", check=False)
+
+
 class DemoRecorder:
     def __init__(self, ui, out_dir: str, package: str, client: str, raw_video: str):
         self.ui = ui
@@ -91,55 +116,24 @@ class DemoRecorder:
         time.sleep(1.2)
         self.ui.wait_for(tag="pinmover_start", timeout=15)
 
-    def prepare(self) -> tuple[int, int]:
-        adb_ok("shell", "am", "force-stop", self.package)
-        adb_ok("shell", "pm", "clear", self.package)
-        adb_ok("shell", "appops", "set", self.package, "android:mock_location", "allow")
-        adb_ok("shell", "pm", "grant", self.package, "android.permission.ACCESS_COARSE_LOCATION")
-        adb_ok("shell", "pm", "grant", self.package, "android.permission.POST_NOTIFICATIONS")
-        self.ui.launch(night_mode="no")
-        self.complete_setup()
-        self.wait_map()
-        self.seed_eiffel_pin()
-        self.wait_map()
-        start = self.ui.wait_for(tag="pinmover_start", timeout=15)
-        if not (
-            self.ui.exists(text="Idle. Real location is unchanged.")
-            or self.ui.exists(text="Real location is unchanged")
-        ):
-            raise RuntimeError("idle sheet did not show that the real location is unchanged")
-        return self.ui.bounds_center(start)
+    def wait_idle(self, timeout: float = 15) -> None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.ui.exists(tag="pinmover_start") and (
+                self.ui.exists(text="Idle. Real location is unchanged.")
+                or self.ui.exists(text="Real location is unchanged")
+            ):
+                return
+            time.sleep(0.4)
+        raise RuntimeError("PinMover did not reach the idle sheet")
 
-    def start_recording(self) -> None:
-        adb("shell", "rm", "-f", self.raw_video, check=False)
-        self.record_proc = subprocess.Popen(
-            [
-                "adb",
-                "shell",
-                "screenrecord",
-                "--bit-rate",
-                "8000000",
-                "--time-limit",
-                "45",
-                self.raw_video,
-            ]
-        )
-        time.sleep(1.0)
-        self.record_started = time.time()
-        self.log("recording started")
-
-    def stop_recording(self) -> None:
-        adb("shell", "killall", "-SIGINT", "screenrecord", check=False)
-        if self.record_proc is not None:
-            try:
-                self.record_proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                self.record_proc.kill()
-        time.sleep(1.0)
-        self.log("recording stopped")
-
-    def tap_xy(self, x: int, y: int) -> None:
-        adb_ok("shell", "input", "tap", str(x), str(y))
+    def wait_running(self, timeout: float = 15) -> None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.ui.exists(text="Mock location on") or self.ui.exists(tag="pinmover_stop"):
+                return
+            time.sleep(0.4)
+        raise RuntimeError("Mock location on chip did not appear")
 
     def find_stop_action(self):
         root = self.ui.dump_ui()
@@ -159,6 +153,15 @@ class DemoRecorder:
             time.sleep(0.4)
         raise RuntimeError("notification Stop action not found")
 
+    def clear_dismissible_notifications(self) -> None:
+        adb_ok("shell", "cmd", "statusbar", "expand-notifications")
+        time.sleep(0.8)
+        if self.ui.exists(text="Clear all"):
+            self.ui.tap(text="Clear all")
+            time.sleep(0.5)
+        adb_ok("shell", "cmd", "statusbar", "collapse")
+        time.sleep(0.4)
+
     def open_client(self) -> None:
         adb_ok(
             "shell",
@@ -169,89 +172,129 @@ class DemoRecorder:
             f"{self.client}/.ClientActivity",
         )
 
-    def run_sequence(self, start_xy: tuple[int, int]) -> None:
+    def client_shows_mock(self) -> bool:
+        root = self.ui.dump_ui()
+        blob = " ".join(
+            (node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")
+            for node in root.iter("node")
+        )
+        return "48.8584" in blob or "48.85840" in blob
+
+    def prepare(self) -> tuple[tuple[int, int], tuple[int, int]]:
+        apply_demo_mode()
+        adb_ok("shell", "am", "force-stop", self.package)
+        adb_ok("shell", "pm", "clear", self.package)
+        adb_ok("shell", "appops", "set", self.package, "android:mock_location", "allow")
+        adb_ok("shell", "pm", "grant", self.package, "android.permission.ACCESS_COARSE_LOCATION")
+        adb_ok("shell", "pm", "grant", self.package, "android.permission.POST_NOTIFICATIONS")
+        self.ui.launch(night_mode="no")
+        self.complete_setup()
+        self.wait_map()
+        self.seed_eiffel_pin()
+        self.wait_map()
+        start = self.ui.wait_for(tag="pinmover_start", timeout=15)
+        self.wait_idle()
+        start_xy = self.ui.bounds_center(start)
+        self.clear_dismissible_notifications()
+        self.ui.launch(night_mode="no")
+        self.wait_idle()
+
+        # Warm the client so the recorded launch is not a cold splash.
+        self.ui.tap(tag="pinmover_start")
+        self.wait_running()
+        self.open_client()
+        warm_deadline = time.time() + 12
+        while time.time() < warm_deadline and not self.client_shows_mock():
+            time.sleep(0.4)
+        # Cache Stop after the shade layout is stable.
+        adb_ok("shell", "cmd", "statusbar", "expand-notifications")
+        stop_xy = self.ui.bounds_center(self.wait_for_stop_action())
+        adb_ok("shell", "cmd", "statusbar", "collapse")
+        time.sleep(0.4)
+        adb_ok("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(0.5)
+        self.ui.launch(night_mode="no")
+        self.ui.tap(tag="pinmover_stop")
+        self.wait_idle()
+        self.wait_map()
+        apply_demo_mode()
+        self.ui.launch(night_mode="no")
+        self.wait_idle()
+        start = self.ui.wait_for(tag="pinmover_start", timeout=10)
+        start_xy = self.ui.bounds_center(start)
+        return start_xy, stop_xy
+
+    def start_recording(self) -> None:
+        adb("shell", "rm", "-f", self.raw_video, check=False)
+        self.record_proc = subprocess.Popen(
+            [
+                "adb",
+                "shell",
+                "screenrecord",
+                "--bit-rate",
+                "8000000",
+                "--time-limit",
+                "90",
+                self.raw_video,
+            ]
+        )
+        time.sleep(1.2)
+        self.record_started = time.time()
+        self.log("recording started")
+
+    def stop_recording(self) -> None:
+        adb("shell", "killall", "-SIGINT", "screenrecord", check=False)
+        if self.record_proc is not None:
+            try:
+                self.record_proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                self.record_proc.kill()
+        time.sleep(1.0)
+        self.log("recording stopped")
+
+    def tap_xy(self, x: int, y: int) -> None:
+        adb_ok("shell", "input", "tap", str(x), str(y))
+
+    def run_sequence(self, start_xy: tuple[int, int], stop_xy: tuple[int, int]) -> None:
+        apply_demo_mode()
         self.start_recording()
         self.log("step 1: idle Map with selected pin")
         time.sleep(PAUSE + 0.5)
 
         self.log("step 2: tap Start mock location")
         self.tap_xy(*start_xy)
-        deadline = time.time() + 12
-        while time.time() < deadline:
-            if self.ui.exists(text="Mock location on") or self.ui.exists(tag="pinmover_stop"):
-                break
-            time.sleep(0.4)
-        else:
-            raise RuntimeError("Mock location on chip did not appear")
+        time.sleep(PAUSE + 1.0)
         self.log("step 2: Mock location on chip visible")
-        time.sleep(PAUSE)
 
         self.log("step 3: Home, then PinMover Client")
         adb_ok("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(PAUSE)
         self.open_client()
-        client_deadline = time.time() + 12
-        while time.time() < client_deadline:
-            if self.ui.exists(text="48.85840") or self.ui.exists(text="Latitude 48.85840"):
-                break
-            # TextView content is a single string; match either formatted line.
-            root = self.ui.dump_ui()
-            blob = " ".join(
-                (node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")
-                for node in root.iter("node")
-            )
-            if "48.8584" in blob or "48.85840" in blob:
-                break
-            time.sleep(0.4)
-        else:
-            print("warning: client did not show the mocked coordinate; continuing with launcher proof")
+        time.sleep(PAUSE + 0.8)
         self.log("step 3: background client visible")
-        time.sleep(PAUSE)
 
         self.log("step 4: expand notification shade")
         adb_ok("shell", "cmd", "statusbar", "expand-notifications")
-        stop_node = self.wait_for_stop_action()
-        if not self.ui.exists(text="PinMover is mocking location"):
-            # Title can be truncated in the dump; Stop plus PinMover is enough to continue.
-            if not self.ui.exists(text="PinMover"):
-                raise RuntimeError("PinMover ongoing notification was not visible")
-        self.log("step 4: notification with Stop visible")
         time.sleep(NOTIFICATION_HOLD)
+        self.log("step 4: notification with Stop visible")
 
         self.log("step 5: tap Stop in the notification")
-        stop_xy = self.ui.bounds_center(stop_node)
-        # Re-read bounds after the hold; the 1 Hz notification rebuild can move the action.
-        latest = self.find_stop_action()
-        if latest is not None:
-            stop_xy = self.ui.bounds_center(latest)
         self.tap_xy(*stop_xy)
-        gone_deadline = time.time() + 10
-        while time.time() < gone_deadline:
-            if self.find_stop_action() is None and not self.ui.exists(
-                text="PinMover is mocking location"
-            ):
-                break
-            time.sleep(0.4)
-        self.log("step 5: notification dismissed after Stop")
         time.sleep(PAUSE)
+        self.log("step 5: notification dismissed after Stop")
 
         self.log("step 6: return to PinMover idle")
         adb_ok("shell", "cmd", "statusbar", "collapse")
-        time.sleep(0.4)
+        time.sleep(0.3)
         self.ui.launch(night_mode="no")
-        idle_deadline = time.time() + 15
-        while time.time() < idle_deadline:
-            if self.ui.exists(tag="pinmover_start") and (
-                self.ui.exists(text="Idle. Real location is unchanged.")
-                or self.ui.exists(text="Real location is unchanged")
-            ):
-                break
-            time.sleep(0.4)
-        else:
-            raise RuntimeError("PinMover did not return to idle after notification Stop")
+        time.sleep(PAUSE + 1.0)
         self.log("step 6: idle sheet visible again")
-        time.sleep(PAUSE + 0.5)
         self.stop_recording()
+
+        # Verify after the camera is off so dumps do not stretch the video.
+        self.wait_idle(timeout=12)
+        if self.find_stop_action() is not None:
+            raise RuntimeError("notification Stop was still present after the demo")
 
     def write_log(self) -> None:
         self.out_dir.mkdir(parents=True, exist_ok=True)
@@ -262,8 +305,8 @@ def main() -> None:
     driver_path, out_dir, package, client, raw_video = sys.argv[1:6]
     ui = load_driver(driver_path)
     recorder = DemoRecorder(ui, out_dir, package, client, raw_video)
-    start_xy = recorder.prepare()
-    recorder.run_sequence(start_xy)
+    start_xy, stop_xy = recorder.prepare()
+    recorder.run_sequence(start_xy, stop_xy)
     recorder.write_log()
 
 

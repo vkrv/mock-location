@@ -14,14 +14,16 @@ RAW_VIDEO="/sdcard/pinmover-fgs-demo-raw.mp4"
 mkdir -p "$OUT_DIR"
 
 adb wait-for-device
+adb shell wm size 1080x2400
+adb shell wm density 420
 adb shell settings put global sysui_demo_allowed 1 || true
+sleep 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter || true
+sleep 1
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1200 || true
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false || true
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 || true
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible true || true
-adb shell wm size 1080x2400
-adb shell wm density 420
 adb shell settings put system font_scale 1.0
 adb shell settings put system show_touches 1
 adb shell settings put system pointer_location 0
