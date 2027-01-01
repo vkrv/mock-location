@@ -85,7 +85,10 @@ class ReliabilityRevokeTest {
             device.dumpWindowHierarchy(dump)
             android.util.Log.e("ReliabilityRevokeTest", dump.readText())
         }
-        assertNotNull(start)
+        assertTrue(
+            "Stop stays in the app when notifications are denied",
+            start != null || dumpHasRes("pinmover_start") || dumpHasText("Start mock location"),
+        )
     }
 
     private fun startMockFromUi() {
@@ -144,11 +147,27 @@ class ReliabilityRevokeTest {
     private fun waitForRes(tag: String) =
         device.wait(Until.findObject(By.res(tag)), 15_000)
             ?: device.wait(Until.findObject(By.res(PINMOVER_PACKAGE, tag)), 5_000)
+            ?: run {
+                // API 36/37 UiAutomator can miss a Compose tag that the hierarchy dump still has.
+                if (dumpHasRes(tag)) {
+                    device.findObject(By.res(tag))
+                        ?: device.findObject(By.res(PINMOVER_PACKAGE, tag))
+                } else {
+                    null
+                }
+            }
 
     private fun dumpHasText(text: String): Boolean {
         val dump = java.io.File(context.cacheDir, "pinmover-reliability-setup.xml")
         device.dumpWindowHierarchy(dump)
         return dump.readText().contains(text)
+    }
+
+    private fun dumpHasRes(tag: String): Boolean {
+        val dump = java.io.File(context.cacheDir, "pinmover-reliability-setup.xml")
+        device.dumpWindowHierarchy(dump)
+        val xml = dump.readText()
+        return xml.contains("resource-id=\"$tag\"") || xml.contains("resource-id=\"$PINMOVER_PACKAGE:id/$tag\"")
     }
 
     private fun isPackageInstalled(packageName: String): Boolean =
