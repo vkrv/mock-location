@@ -248,7 +248,7 @@ jobs:
           path: |
             fastlane/metadata/android/en-US
             play-assets
-          if-no-files-found: warn
+          if-no-files-found: error
 
   instrumented-api-37:
     name: Instrumented tests API 37.0

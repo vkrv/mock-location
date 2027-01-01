@@ -49,6 +49,9 @@ class MinifiedLaunchSetupTest {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             shell("pm grant $PINMOVER_PACKAGE android.permission.POST_NOTIFICATIONS")
         }
+        // Setup facts refresh on resume. Force-stop so the mock-app step does not
+        // still offer Open developer options after the app-op is already allowed.
+        shell("am force-stop $PINMOVER_PACKAGE")
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
         completeSetupIfNeeded()
         val home = dumpHierarchy()
@@ -63,9 +66,18 @@ class MinifiedLaunchSetupTest {
         while (SystemClock.elapsedRealtime() < deadline) {
             val xml = dumpHierarchy()
             if (xml.contains("pinmover_search") || xml.contains("pinmover_start")) return
+            if (!xml.contains("package=\"$PINMOVER_PACKAGE\"")) {
+                device.pressBack()
+                shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
+                SystemClock.sleep(400)
+                continue
+            }
             when {
                 xml.contains("pinmover_setup_go_to_map") -> tapResource("pinmover_setup_go_to_map")
                 xml.contains("pinmover_setup_continue") -> tapResource("pinmover_setup_continue")
+                xml.contains("pinmover_setup_secondary") &&
+                    xml.contains("Select PinMover as the mock location app") ->
+                    tapResource("pinmover_setup_secondary")
                 xml.contains("pinmover_setup_primary") -> tapResource("pinmover_setup_primary")
                 xml.contains("pinmover_finish_setup") -> tapResource("pinmover_finish_setup")
                 else -> SystemClock.sleep(300)

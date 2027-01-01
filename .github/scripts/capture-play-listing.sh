@@ -27,13 +27,13 @@ adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS || true
 adb shell appops set "$PACKAGE" android:mock_location allow
 adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow || true
 
-python3 - "$DRIVER" "$SHOT_DIR" "$VIDEO_DIR" <<'PY'
+python3 - "$DRIVER" "$SHOT_DIR" "$VIDEO_DIR" "$PACKAGE" <<'PY'
 import importlib.util
 import subprocess
 import sys
 import time
 
-driver_path, shot_dir, video_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+driver_path, shot_dir, video_dir, PACKAGE = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
 ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
@@ -50,10 +50,20 @@ def complete_setup():
     while time.time() < deadline:
         if ui.exists(tag="pinmover_search") or ui.exists(tag="pinmover_start"):
             return
+        root = ui.dump_ui()
+        packages = {node.attrib.get("package", "") for node in root.iter("node")}
+        if "io.github.vkrv.pinmover" not in packages:
+            adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            ui.launch(night_mode="no")
+            continue
         if ui.exists(tag="pinmover_setup_go_to_map"):
             ui.tap(tag="pinmover_setup_go_to_map")
         elif ui.exists(tag="pinmover_setup_continue"):
             ui.tap(tag="pinmover_setup_continue")
+        elif ui.exists(tag="pinmover_setup_secondary") and ui.exists(
+            text="Select PinMover as the mock location app"
+        ):
+            ui.tap(tag="pinmover_setup_secondary")
         elif ui.exists(tag="pinmover_setup_primary"):
             ui.tap(tag="pinmover_setup_primary")
         elif ui.exists(tag="pinmover_finish_setup"):
@@ -80,6 +90,8 @@ shot("02-setup")
 
 adb("shell", "appops", "set", PACKAGE, "android:mock_location", "allow")
 adb("shell", "pm", "grant", PACKAGE, "android.permission.ACCESS_COARSE_LOCATION")
+adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+adb("shell", "appops", "set", PACKAGE, "SYSTEM_ALERT_WINDOW", "allow")
 ui.force_stop()
 ui.launch(
     night_mode="no",
@@ -164,6 +176,11 @@ ui.wait_for(tag="pinmover_places")
 shot("08-places")
 print("Play listing captures complete")
 PY
+
+for shot in 01-map-home 02-setup 03-search 04-running 05-route-playback 06-floating-widget 07-joystick 08-places; do
+  test -s "$SHOT_DIR/${shot}.png"
+done
+test -s "$VIDEO_DIR/pinmover-fgs-demo.mp4"
 
 adb shell wm size reset || true
 adb shell wm density reset || true
