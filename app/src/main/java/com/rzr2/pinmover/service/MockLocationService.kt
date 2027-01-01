@@ -467,11 +467,14 @@ class MockLocationService : Service() {
         sessionStore.markStopping()
         MockEngineStore.onEvent(MockEngineEvent.StopRequested)
         worker.post {
-            worker.removeCallbacks(tick)
-            cleanupEngine(clearSession = true)
-            Handler(Looper.getMainLooper()).post {
-                MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
-                stopForegroundAndSelf()
+            try {
+                worker.removeCallbacks(tick)
+                cleanupEngine(clearSession = true)
+            } finally {
+                Handler(Looper.getMainLooper()).post {
+                    MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
+                    stopForegroundAndSelf()
+                }
             }
         }
     }

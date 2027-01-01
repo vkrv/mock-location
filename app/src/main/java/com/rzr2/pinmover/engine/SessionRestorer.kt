@@ -107,15 +107,13 @@ object SessionRestorer {
     private fun onVisibleLaunchBlocking(context: Context) {
         val store = MockSessionStore(context)
         val record = store.read()
-        val engineRunning = MockEngineStore.current() is MockEngineStatus.Running ||
-            MockEngineStore.current() is MockEngineStatus.Starting
         val setupReady = SetupEvaluatorReady(context)
         when (
             val action = SessionRestorePolicy.onVisibleLaunch(
                 record = record,
                 currentBootCount = BootIdentity.bootCount(context),
                 currentElapsedRealtime = BootIdentity.elapsedRealtime(),
-                engineAlreadyRunning = engineRunning,
+                engineAlreadyRunning = engineBusy(),
                 setupReady = setupReady,
             )
         ) {
@@ -124,6 +122,12 @@ object SessionRestorer {
             VisibleLaunchAction.ShowInterrupted,
             -> Unit
             VisibleLaunchAction.Resume -> {
+                // Visible-launch restore now runs off the main thread, so Stop
+                // can clear the session after this method first read a live record.
+                val latest = store.read()
+                if (!latest.isLive || engineBusy()) {
+                    return
+                }
                 try {
                     MockLocationService.resumePersisted(context)
                 } catch (error: Exception) {
@@ -133,6 +137,14 @@ object SessionRestorer {
             }
             is VisibleLaunchAction.InterruptAndCleanup -> interruptBlocking(context, action.reason)
         }
+    }
+
+    private fun engineBusy(): Boolean = when (MockEngineStore.current()) {
+        is MockEngineStatus.Running,
+        is MockEngineStatus.Starting,
+        MockEngineStatus.Stopping,
+        -> true
+        else -> false
     }
 
     private fun interruptBlocking(context: Context, reason: InterruptReason) {

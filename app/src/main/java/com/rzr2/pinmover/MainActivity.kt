@@ -1,6 +1,7 @@
 package com.rzr2.pinmover
 
 import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,7 +47,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 MockEngineStore.status.collect {
-                    window.decorView.postInvalidateOnAnimation()
+                    val decor = window.decorView
+                    decor.postInvalidateOnAnimation()
+                    // API 37 dumps can keep the running sheet unless the
+                    // accessibility tree is told the window content changed.
+                    // requestLayout is omitted: it stalled API 29 Compose idle.
+                    decor.post {
+                        decor.sendAccessibilityEvent(
+                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                        )
+                    }
                 }
             }
         }

@@ -60,9 +60,11 @@ import com.rzr2.pinmover.ui.components.SelectedPinSheet
 import com.rzr2.pinmover.ui.map.PinMap
 import com.rzr2.pinmover.ui.search.PlaceSearchScreen
 import com.rzr2.pinmover.ui.theme.PinMoverThemeTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MapHomeScreen(
@@ -186,7 +188,7 @@ fun MapHomeScreen(
     }
 
     LaunchedEffect(engineStatus) {
-        val record = sessionStore.read()
+        val record = withContext(Dispatchers.IO) { sessionStore.read() }
         interrupted = record.interrupted
         interruptReason = record.interruptReason
     }
