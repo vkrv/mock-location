@@ -105,6 +105,19 @@ fun RouteEditorScreen(
     var speed by rememberSaveable { mutableDoubleStateOf(initial?.speedMps ?: RouteSpeed.WALK_MPS) }
     var loop by rememberSaveable { mutableStateOf(initial?.loop ?: false) }
     var reverse by rememberSaveable { mutableStateOf(initial?.reverse ?: false) }
+    var loadedRouteId by rememberSaveable { mutableStateOf(initial?.id ?: 0L) }
+    LaunchedEffect(initial?.id) {
+        val route = initial ?: return@LaunchedEffect
+        if (loadedRouteId == route.id) return@LaunchedEffect
+        name = route.name
+        speed = route.speedMps
+        loop = route.loop
+        reverse = route.reverse
+        if (waypoints.isEmpty()) {
+            waypoints.addAll(route.waypoints)
+        }
+        loadedRouteId = route.id
+    }
     var tilesFailed by rememberSaveable { mutableStateOf(false) }
     var tilesReady by rememberSaveable { mutableStateOf(false) }
     var coordinateOpen by rememberSaveable { mutableStateOf(false) }

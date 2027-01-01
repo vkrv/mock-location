@@ -79,7 +79,13 @@ class ReliabilityRevokeTest {
         assertNotNull("Stop stays in the app when notifications are denied", waitForRes("pinmover_stop"))
         device.findObject(By.res("pinmover_stop"))?.click()
             ?: device.findObject(By.res(PINMOVER_PACKAGE, "pinmover_stop"))?.click()
-        assertNotNull(waitForRes("pinmover_start"))
+        val start = waitForRes("pinmover_start")
+        if (start == null) {
+            val dump = java.io.File(context.cacheDir, "pinmover-start-missing.xml")
+            device.dumpWindowHierarchy(dump)
+            android.util.Log.e("ReliabilityRevokeTest", dump.readText())
+        }
+        assertNotNull(start)
     }
 
     private fun startMockFromUi() {

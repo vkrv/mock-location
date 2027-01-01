@@ -1,6 +1,7 @@
 package io.github.vkrv.pinmover.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.CoordinateFormatter
@@ -74,6 +73,14 @@ fun SelectedPinSheet(
             MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
         ),
     ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val preferredDetails = (168.dp * fontScale).coerceAtLeast(168.dp)
+        val reservedForActions = (if (running) 280.dp else 220.dp) * fontScale.coerceAtLeast(1f)
+        val detailsMax = if (constraints.hasBoundedHeight) {
+            minOf(preferredDetails, (maxHeight - reservedForActions).coerceAtLeast(72.dp))
+        } else {
+            preferredDetails
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -89,7 +96,7 @@ fun SelectedPinSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = (168.dp * fontScale).coerceAtLeast(168.dp))
+                    .heightIn(max = detailsMax)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
@@ -140,8 +147,7 @@ fun SelectedPinSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(PinMoverTestTags.STATUS)
-                    .semantics { contentDescription = status },
+                    .testTag(PinMoverTestTags.STATUS),
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -208,7 +214,7 @@ fun SelectedPinSheet(
                         contentDescription = stringResource(
                             R.string.stop_content_description,
                             pin?.let(CoordinateFormatter::formatPair).orEmpty(),
-                        ),
+                        ) + ". " + status,
                         onClick = onStop,
                         stop = true,
                         loading = engineStatus is MockEngineStatus.Starting,
@@ -220,13 +226,14 @@ fun SelectedPinSheet(
                     contentDescription = stringResource(
                         R.string.start_content_description,
                         pin?.let(CoordinateFormatter::formatPair).orEmpty(),
-                    ),
+                    ) + ". " + status,
                     onClick = onStart,
                     enabled = setupReady && pin != null && !stopping,
                     loading = stopping,
                     testTag = PinMoverTestTags.START,
                 )
             }
+        }
         }
     }
 }

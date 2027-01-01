@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.ui.theme.PinMoverExpressiveMotion
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
@@ -65,7 +66,10 @@ fun StartStopButton(
                 .fillMaxWidth()
                 .heightIn(min = spacing.startHeight)
                 .testTag(testTag)
-                .semantics { this.contentDescription = contentDescription },
+                .semantics {
+                    testTagsAsResourceId = true
+                    this.contentDescription = contentDescription
+                },
         ) {
             if (loading) {
                 CircularProgressIndicator(

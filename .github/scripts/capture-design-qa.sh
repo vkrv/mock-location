@@ -428,6 +428,7 @@ shot("route-editor-waypoints")
 ui.force_stop()
 launch_extra("--ez", "pinmover_seed_route", "true")
 wait_for_editor_map()
+ui.wait_for(text="Seine loop", timeout=15)
 shot("route-editor-seeded")
 subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
 ui.wait_for(tag="pinmover_routes")
@@ -502,6 +503,7 @@ ui.force_stop()
 launch_extra("--ez", "pinmover_seed_route", "true")
 deadline = time.time() + 32
 ui.wait_for(tag="pinmover_route_editor", timeout=20)
+ui.wait_for(text="Seine loop", timeout=15)
 while time.time() < deadline:
     if ui.exists(tag="pinmover_map_ready") or ui.exists(tag="pinmover_map_fallback"):
         time.sleep(1.5)

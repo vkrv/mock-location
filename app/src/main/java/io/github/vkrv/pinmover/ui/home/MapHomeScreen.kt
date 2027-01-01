@@ -4,9 +4,11 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -255,11 +257,12 @@ fun MapHomeScreen(
         return
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val sheetMaxHeight = (maxHeight - 88.dp).coerceAtLeast(240.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -408,6 +411,7 @@ fun MapHomeScreen(
                 )
             } else {
                 SelectedPinSheet(
+                    modifier = Modifier.heightIn(max = sheetMaxHeight),
                     pin = pin,
                     placeLabel = placeLabel,
                     engineStatus = engineStatus,
