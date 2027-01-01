@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name">PinMover Client</string>
     <string name="client_blurb">Separate test client that reads GPS and fused location while PinMover is mocking.</string>
+    <string name="client_waiting">Waiting for a location fix…</string>
+    <string name="client_need_permission">Location permission is required to show the coordinate this app receives.</string>
+    <string name="client_mock_yes">Mock flag: yes</string>
+    <string name="client_mock_no">Mock flag: no</string>
+    <string name="client_fix">Received location\nLatitude %1$s\nLongitude %2$s\nAccuracy %3$s m\n%4$s</string>
 </resources>
