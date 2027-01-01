@@ -253,7 +253,9 @@ class DemoRecorder:
         self.log("recording stopped")
 
     def tap_xy(self, x: int, y: int) -> None:
-        adb_ok("shell", "input", "tap", str(x), str(y))
+        # A short press keeps the show_touches indicator on screen long enough
+        # for the emulator screenrecord frame rate to capture it.
+        adb_ok("shell", "input", "swipe", str(x), str(y), str(x), str(y), "450")
 
     def run_sequence(self, start_xy: tuple[int, int], stop_xy: tuple[int, int]) -> None:
         apply_demo_mode()
@@ -287,7 +289,7 @@ class DemoRecorder:
         adb_ok("shell", "cmd", "statusbar", "collapse")
         time.sleep(0.3)
         self.ui.launch(night_mode="no")
-        time.sleep(PAUSE + 1.0)
+        time.sleep(PAUSE + 2.0)
         self.log("step 6: idle sheet visible again")
         self.stop_recording()
 
