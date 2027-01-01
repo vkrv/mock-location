@@ -119,7 +119,7 @@ class OverlayControlsClientTest {
 
         clickNotificationAction("Pause")
         device.pressBack()
-        SystemClock.sleep(1_500)
+        waitForPausedMock()
         val pauseStart = gpsFixes.size
         SystemClock.sleep(PAUSE_HOLD_MS)
         val paused = gpsFixes.drop(pauseStart).filter { isMockFix(it) }
@@ -233,20 +233,50 @@ class OverlayControlsClientTest {
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             device.openNotification()
+            SystemClock.sleep(400)
             val action = device.findObject(By.desc(label))
                 ?: device.findObject(By.text(label))
             if (action != null) {
                 try {
-                    val bounds = action.visibleBounds
-                    device.click(bounds.centerX(), bounds.centerY())
-                    return
+                    // Coordinate taps can land on the notification body after the
+                    // 1 Hz shade rebuild and open PinMover instead of the action.
+                    action.click()
                 } catch (_: androidx.test.uiautomator.StaleObjectException) {
-                    // The 1 Hz route notification rebuilds shade actions.
+                    SystemClock.sleep(300)
+                    continue
                 }
+                SystemClock.sleep(500)
+                if (pinMoverUiInFront()) {
+                    device.pressBack()
+                    startClientActivity()
+                    SystemClock.sleep(300)
+                    continue
+                }
+                return
             }
             SystemClock.sleep(300)
         }
         throw AssertionError("Missing notification action $label")
+    }
+
+    private fun pinMoverUiInFront(): Boolean {
+        val xml = dumpHierarchy()
+        return xml.contains("package=\"$PINMOVER_PACKAGE\"") &&
+            (
+                xml.contains("pinmover_start") ||
+                    xml.contains("pinmover_stop") ||
+                    xml.contains("pinmover_playback_sheet") ||
+                    xml.contains("pinmover_search")
+                )
+    }
+
+    private fun waitForPausedMock() {
+        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val latest = gpsFixes.lastOrNull { isMockFix(it) }
+            if (latest != null && (!latest.hasSpeed() || latest.speed <= 0.15f)) return
+            SystemClock.sleep(200)
+        }
     }
 
     private fun completeSetupIfNeeded() {

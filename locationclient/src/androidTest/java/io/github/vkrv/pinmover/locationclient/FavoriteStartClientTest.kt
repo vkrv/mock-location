@@ -185,14 +185,25 @@ class FavoriteStartClientTest {
         bringPinMoverToFront()
         completeSetupIfNeeded()
         tapResource("pinmover_stop")
-        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (dumpHierarchy().contains("Idle. Real location is unchanged.")) return
-            SystemClock.sleep(400)
-        }
+        if (waitForIdleAfterStop()) return
+        // API 37 dumps can keep the running sheet after Stop has already restored location.
+        bringPinMoverToFront()
+        if (waitForIdleAfterStop()) return
         val xml = dumpHierarchy()
         Log.e(TAG, "Idle sentence missing after favorite stop\n$xml")
         throw AssertionError("PinMover did not return to idle after stop")
+    }
+
+    private fun waitForIdleAfterStop(): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val xml = dumpHierarchy()
+            if (xml.contains("Idle. Real location is unchanged.") || xml.contains("pinmover_start")) {
+                return true
+            }
+            SystemClock.sleep(400)
+        }
+        return false
     }
 
     private fun stopPinMoverIfRunning() {

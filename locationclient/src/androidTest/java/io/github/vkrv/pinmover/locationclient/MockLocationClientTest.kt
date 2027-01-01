@@ -274,12 +274,23 @@ class MockLocationClientTest {
         bringPinMoverToFront()
         completeSetupIfNeeded()
         tapResource("pinmover_stop")
+        if (waitForIdleAfterStop()) return
+        // API 37 dumps can keep the running sheet after Stop has already restored location.
+        bringPinMoverToFront()
+        if (waitForIdleAfterStop()) return
+        throw AssertionError("PinMover did not return to idle after stop")
+    }
+
+    private fun waitForIdleAfterStop(): Boolean {
         val deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (dumpHierarchy().contains("Idle. Real location is unchanged.")) return
+            val xml = dumpHierarchy()
+            if (xml.contains("Idle. Real location is unchanged.") || xml.contains("pinmover_start")) {
+                return true
+            }
             SystemClock.sleep(400)
         }
-        throw AssertionError("PinMover did not return to idle after stop")
+        return false
     }
 
     private fun stopPinMoverIfRunning() {

@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
@@ -188,9 +189,15 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val view = LocalView.current
     LaunchedEffect(engineStatus) {
         if (engineStatus is MockEngineStatus.BlockedNotMockApp) {
             refreshSetup()
+        }
+        view.post {
+            view.invalidate()
+            view.rootView.invalidate()
+            view.requestLayout()
         }
     }
 
