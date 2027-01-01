@@ -2,11 +2,6 @@ package com.rzr2.pinmover
 
 import android.Manifest
 import android.content.Intent
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Looper
-import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,7 +11,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.rzr2.pinmover.domain.MapEndpoints
 import com.rzr2.pinmover.ui.PinMoverTestTags
@@ -87,28 +81,8 @@ class MapOfflineTest {
                 true
             }.getOrDefault(false)
         }
-        val mock = waitForMockGps(48.8584, 2.2945, 20_000)
+        val mock = DeviceSetup.waitForMockGps(48.8584, 2.2945, 20_000)
         assertNotNull("Coordinate entry should start mocking even when map tiles fail", mock)
         composeRule.onNodeWithTag(PinMoverTestTags.STOP).performClick()
-    }
-
-    private fun waitForMockGps(latitude: Double, longitude: Double, timeoutMs: Long): Location? {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val manager = context.getSystemService(LocationManager::class.java)
-        val fixes = mutableListOf<Location>()
-        val listener = LocationListener { location -> fixes.add(Location(location)) }
-        manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 200L, 0f, listener, Looper.getMainLooper())
-        val deadline = SystemClock.elapsedRealtime() + timeoutMs
-        var match: Location? = null
-        while (SystemClock.elapsedRealtime() < deadline) {
-            match = fixes.lastOrNull {
-                kotlin.math.abs(it.latitude - latitude) < 0.0002 &&
-                    kotlin.math.abs(it.longitude - longitude) < 0.0002
-            }
-            if (match != null) break
-            SystemClock.sleep(200)
-        }
-        manager.removeUpdates(listener)
-        return match
     }
 }

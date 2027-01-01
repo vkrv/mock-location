@@ -1,6 +1,11 @@
 package com.rzr2.pinmover
 
+import android.Manifest
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Build
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,6 +62,45 @@ object DeviceSetup {
 
     fun grantLocationPermission() {
         shell("pm grant ${context.packageName} android.permission.ACCESS_COARSE_LOCATION")
+    }
+
+    /**
+     * PinMover no longer declares ACCESS_FINE_LOCATION, so the in-process
+     * test cannot request GPS with the app UID. Adopt a shell identity only
+     * while observing the mock GPS provider. Assertions stay on exact GPS.
+     */
+    fun waitForMockGps(latitude: Double, longitude: Double, timeoutMs: Long): Location? {
+        val uiAutomation = instrumentation.uiAutomation
+        uiAutomation.adoptShellPermissionIdentity(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
+        try {
+            val manager = context.getSystemService(LocationManager::class.java)
+            val fixes = mutableListOf<Location>()
+            val listener = LocationListener { location -> fixes.add(Location(location)) }
+            manager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                200L,
+                0f,
+                listener,
+                Looper.getMainLooper(),
+            )
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            var match: Location? = null
+            while (SystemClock.elapsedRealtime() < deadline) {
+                match = fixes.lastOrNull {
+                    kotlin.math.abs(it.latitude - latitude) < 0.0002 &&
+                        kotlin.math.abs(it.longitude - longitude) < 0.0002
+                }
+                if (match != null) break
+                SystemClock.sleep(200)
+            }
+            manager.removeUpdates(listener)
+            return match
+        } finally {
+            uiAutomation.dropShellPermissionIdentity()
+        }
     }
 
     fun revokeLocationPermission() {
