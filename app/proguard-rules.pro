@@ -1,57 +1,45 @@
-# PinMover release shrinking. Keep rules cover MapLibre, Room, Compose,
-# Play services location, OkHttp, and the app entry points R8 cannot see.
+# PinMover release shrinking. Library AARs already ship consumer rules for
+# MapLibre JNI/reflection, Room, Compose, Play services, and OkHttp. These
+# app rules stay narrow so unused Material icons and dead code can shrink.
 
 -keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
 -renamesourcefileattribute SourceFile
 
-# App entry points
--keep class com.rzr2.pinmover.PinMoverApplication { *; }
--keep class com.rzr2.pinmover.MainActivity { *; }
--keep class com.rzr2.pinmover.service.MockLocationService { *; }
--keep class com.rzr2.pinmover.tile.PinMoverTileService { *; }
-
-# Room
--keep class * extends androidx.room.RoomDatabase { *; }
--keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao interface * { *; }
--keep class com.rzr2.pinmover.data.** { *; }
--dontwarn androidx.room.paging.**
-
-# MapLibre Native (OpenGL)
--keep class org.maplibre.** { *; }
--keep class org.maplibre.android.** { *; }
--dontwarn org.maplibre.**
--keepclasseswithmembernames class * {
+# JNI entry points used by MapLibre Native and AndroidX graphics.
+-keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
 
-# Play services location / fused mock mode
--keep class com.google.android.gms.location.** { *; }
--keep class com.google.android.gms.common.** { *; }
--keep class com.google.android.gms.tasks.** { *; }
+# MapLibre loads GeoJSON and rendering types from native code. The AAR
+# consumer file already keeps those packages; keep the MapLibre singleton
+# and HTTP module that PinMover initializes by class name at map open.
+-keep class org.maplibre.android.MapLibre { *; }
+-keep class org.maplibre.android.module.http.HttpRequestUtil { *; }
+-dontwarn org.maplibre.**
+
+# Room generates _Impl classes that are constructed reflectively.
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class * extends androidx.room.RoomDatabase_Impl { *; }
+-keep @androidx.room.Entity class *
+-keep @androidx.room.Dao interface *
+-dontwarn androidx.room.paging.**
+
+# kotlinx.serialization is unused. Keep the generated serializer lookup
+# names only if a future dependency starts using it.
+-dontwarn kotlinx.serialization.**
+
+# Play services fused mock mode is reached through the public client APIs.
 -dontwarn com.google.android.gms.**
 
-# OkHttp / Okio used by Photon and MapLibre
+# OkHttp / Okio used by Photon and MapLibre.
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
 
-# Compose and AndroidX
--keep class androidx.compose.** { *; }
--keep class androidx.compose.runtime.** { *; }
--dontwarn androidx.compose.**
-
-# Kotlin
--dontwarn kotlin.**
--dontwarn kotlinx.**
--keep class kotlin.Metadata { *; }
-
-# Overlay dump uses Compose semantics reflection on debuggable qa/debug builds.
--keep class androidx.compose.ui.platform.AndroidComposeView { *; }
+# Overlay dump on qa/debug-hook builds reflects Compose semantics by name.
+-keep class androidx.compose.ui.platform.AndroidComposeView
 -keepclassmembers class androidx.compose.ui.platform.AndroidComposeView {
     public *** getSemanticsOwner();
     public *** updateSemanticsForTest();

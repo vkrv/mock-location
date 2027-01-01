@@ -18,6 +18,7 @@ import com.rzr2.pinmover.settings.AppearanceStore
 import com.rzr2.pinmover.settings.ThemePreference
 import com.rzr2.pinmover.ui.PinMoverApp
 import com.rzr2.pinmover.ui.theme.PinMoverTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -53,7 +54,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        SessionRestorer.onVisibleLaunch(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            SessionRestorer.onVisibleLaunch(this@MainActivity)
+        }
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.rzr2.pinmover
 
 import android.app.Application
+import android.os.StrictMode
 import android.util.Log
 import com.rzr2.pinmover.data.PlacesDatabase
 import com.rzr2.pinmover.data.PlacesRepository
@@ -9,7 +10,6 @@ import com.rzr2.pinmover.data.RoutesRepository
 import com.rzr2.pinmover.engine.MockEngineStatus
 import com.rzr2.pinmover.engine.MockEngineStore
 import com.rzr2.pinmover.engine.SessionRestorer
-import com.rzr2.pinmover.map.MapHttp
 import com.rzr2.pinmover.overlay.OverlayDump
 import com.rzr2.pinmover.settings.AppearanceStore
 
@@ -50,8 +50,10 @@ class PinMoverApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            enableDebugStrictMode()
+        }
         OverlayDump.clear(this)
-        MapHttp.install(this)
         bindPlacesDatabase()
         bindRoutesDatabase()
         AppearanceStore.bind(this)
@@ -62,6 +64,21 @@ class PinMoverApplication : Application() {
         }
         SessionRestorer.onProcessStart(this)
         Log.i(TAG, "Session restore policy applied on process start")
+    }
+
+    private fun enableDebugStrictMode() {
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectAll()
+                .penaltyLog()
+                .build(),
+        )
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectAll()
+                .penaltyLog()
+                .build(),
+        )
     }
 
     companion object {

@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 9 of [docs/PLAN.md](docs/PLAN.md) prepares the signed 1.0.0 release: R8, Play listing assets, privacy policy, and Console declarations. The owner phone checklist is [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md). Play Console fill-in notes are [docs/PLAY_CONSOLE.md](docs/PLAY_CONSOLE.md).
+PinMover 1.0.1 (`versionCode` 101) tightens R8 shrinking, removes MapLibre's merged fine-location permission, and moves session restore off the main thread. The owner phone checklist is [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md). Play Console fill-in notes are [docs/PLAY_CONSOLE.md](docs/PLAY_CONSOLE.md).
 
 ## Requirements
 

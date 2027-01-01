@@ -21,6 +21,7 @@ val hasUploadSigning = listOf(
 
 android {
     namespace = "com.rzr2.pinmover"
+    ndkVersion = "28.2.13676358"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -31,8 +32,8 @@ android {
         applicationId = "com.rzr2.pinmover"
         minSdk = 26
         targetSdk = 36
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 101
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "ENABLE_DEBUG_HOOKS", "false")
     }
@@ -67,6 +68,9 @@ android {
                 signingConfigs.getByName("upload")
             } else {
                 signingConfigs.getByName("debug")
+            }
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
             }
         }
         create("qa") {

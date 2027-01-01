@@ -56,7 +56,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.android == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -79,7 +79,7 @@ jobs:
             SDKMANAGER="$(command -v sdkmanager)"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
 
       - name: Require upload signing secrets
         env:
@@ -100,31 +100,44 @@ jobs:
       - name: Stage release artifacts
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/pinmover-1.0.0-release.apk
-          cp app/build/outputs/bundle/release/app-release.aab dist/pinmover-1.0.0-release.aab
+          cp app/build/outputs/apk/release/app-release.apk dist/pinmover-1.0.1-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/pinmover-1.0.1-release.aab
           ls -l dist
 
+      - name: Check release location permissions
+        run: bash .github/scripts/check-release-permissions.sh dist/pinmover-1.0.1-release.apk
+
+      - name: Package native debug symbols
+        run: bash .github/scripts/package-native-debug-symbols.sh 1.0.1
+
       - name: Verify signatures and fingerprint
-        run: bash .github/scripts/verify-release-signatures.sh dist/pinmover-1.0.0-release.apk dist/pinmover-1.0.0-release.aab
+        run: bash .github/scripts/verify-release-signatures.sh dist/pinmover-1.0.1-release.apk dist/pinmover-1.0.1-release.aab
 
       - name: Upload signed AAB
         uses: actions/upload-artifact@v7
         with:
-          name: pinmover-1.0.0-release-aab
-          path: dist/pinmover-1.0.0-release.aab
+          name: pinmover-1.0.1-release-aab
+          path: dist/pinmover-1.0.1-release.aab
           if-no-files-found: error
 
       - name: Upload signed universal APK
         uses: actions/upload-artifact@v7
         with:
-          name: pinmover-1.0.0-release-apk
-          path: dist/pinmover-1.0.0-release.apk
+          name: pinmover-1.0.1-release-apk
+          path: dist/pinmover-1.0.1-release.apk
+          if-no-files-found: error
+
+      - name: Upload native debug symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: pinmover-1.0.1-native-debug-symbols
+          path: dist/pinmover-1.0.1-native-debug-symbols.zip
           if-no-files-found: error
 
       - name: Upload Play listing assets
         uses: actions/upload-artifact@v7
         with:
-          name: pinmover-1.0.0-play-listing
+          name: pinmover-1.0.1-play-listing
           path: fastlane/metadata/android/en-US
           if-no-files-found: error
 
@@ -133,7 +146,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/pinmover-1.0.0-release.aab
-            dist/pinmover-1.0.0-release.apk
+            dist/pinmover-1.0.1-release.aab
+            dist/pinmover-1.0.1-release.apk
+            dist/pinmover-1.0.1-native-debug-symbols.zip
           generate_release_notes: true
           fail_on_unmatched_files: true

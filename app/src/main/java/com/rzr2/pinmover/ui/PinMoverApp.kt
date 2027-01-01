@@ -65,8 +65,10 @@ import com.rzr2.pinmover.ui.settings.KeepRunningScreen
 import com.rzr2.pinmover.ui.settings.LicenseScreen
 import com.rzr2.pinmover.ui.settings.SettingsScreen
 import com.rzr2.pinmover.ui.setup.GuidedSetupScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class AppGate {
     Setup,
@@ -143,7 +145,9 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 refreshSetup()
-                SessionRestorer.onVisibleLaunch(context)
+                scope.launch(Dispatchers.IO) {
+                    SessionRestorer.onVisibleLaunch(context)
+                }
                 val latest = checker.snapshot(activity)
                 val running = MockEngineStore.current() is MockEngineStatus.Running ||
                     MockEngineStore.current() is MockEngineStatus.Starting
@@ -157,15 +161,21 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                     ) {
                         SessionHealthIssue.MockAppRevoked -> {
                             MockLocationService.stop(context)
-                            SessionRestorer.interrupt(context, InterruptReason.MockAppRevoked)
+                            scope.launch(Dispatchers.IO) {
+                                SessionRestorer.interrupt(context, InterruptReason.MockAppRevoked)
+                            }
                         }
                         SessionHealthIssue.LocationPermissionLost -> {
                             MockLocationService.stop(context)
-                            SessionRestorer.interrupt(context, InterruptReason.PermissionLost)
+                            scope.launch(Dispatchers.IO) {
+                                SessionRestorer.interrupt(context, InterruptReason.PermissionLost)
+                            }
                         }
                         SessionHealthIssue.DeviceLocationOff -> {
                             MockLocationService.stop(context)
-                            SessionRestorer.interrupt(context, InterruptReason.LocationOff)
+                            scope.launch(Dispatchers.IO) {
+                                SessionRestorer.interrupt(context, InterruptReason.LocationOff)
+                            }
                         }
                         SessionHealthIssue.Healthy -> Unit
                     }
@@ -282,9 +292,11 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             try {
-                val parsed = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    GpxParser.parse(stream)
-                } ?: throw GpxParseException("This file could not be opened.")
+                val parsed = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        GpxParser.parse(stream)
+                    } ?: throw GpxParseException("This file could not be opened.")
+                }
                 val saved = routesRepository.save(
                     name = parsed.name ?: "Imported route",
                     waypoints = parsed.waypoints,

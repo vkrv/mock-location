@@ -89,6 +89,7 @@ fun SettingsScreen(
     var units by remember { mutableStateOf(appearance.units) }
     var keepLastPin by remember { mutableStateOf(appearance.keepLastPin) }
     val overlayGranted = OverlayPermission.canDraw(context)
+    val privacyUrl = stringResource(R.string.settings_privacy_url)
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -339,7 +340,10 @@ fun SettingsScreen(
                 body = stringResource(R.string.settings_privacy_body),
                 onClick = {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)),
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(privacyUrl),
+                        ),
                     )
                 },
                 testTag = PinMoverTestTags.SETTINGS_PRIVACY,
@@ -360,8 +364,6 @@ fun SettingsScreen(
         }
     }
 }
-
-private const val PRIVACY_POLICY_URL = "https://vkrv.github.io/mock-location/privacy/"
 
 @Composable
 private fun SettingsSection(title: String) {

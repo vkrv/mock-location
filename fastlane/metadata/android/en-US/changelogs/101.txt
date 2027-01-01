@@ -1,0 +1,5 @@
+PinMover 1.0.1 is a smaller download with faster startup.
+
+• Smaller Play download after unused code and icons are removed
+• Faster cold start
+• Privacy policy opens at pinmover.rzr2.com

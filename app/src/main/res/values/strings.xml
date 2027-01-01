@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PinMover</string>
-    <string name="purpose">PinMover is a location testing and privacy tool. It sets a mock location on this device using Android\'s official mock location APIs.</string>
-    <string name="coordinate_heading">Fixed coordinate</string>
     <string name="latitude_label">Latitude</string>
     <string name="longitude_label">Longitude</string>
     <string name="coordinate_pair_label">Or paste lat, lon</string>
@@ -11,14 +9,9 @@
     <string name="stop_and_restore">Stop and restore real location</string>
     <string name="start_content_description">Start mock location at %1$s</string>
     <string name="stop_content_description">Stop and restore real location from %1$s</string>
-    <string name="status_heading">Engine status</string>
     <string name="status_chip_running">Mock location on</string>
-    <string name="status_chip_running_at">Mock location on · %1$s</string>
     <string name="status_idle">Idle. Real location is unchanged.</string>
-    <string name="status_starting">Starting mock location at %1$s…</string>
     <string name="status_starting_short">Starting mock location</string>
-    <string name="status_running_fused">Mocking %1$s on GPS, network, and fused providers.</string>
-    <string name="status_running_providers">Mocking %1$s on GPS and network providers. Fused mock mode is unavailable.</string>
     <string name="status_running_fused_short">GPS, network, and fused providers.</string>
     <string name="status_running_providers_short">GPS and network providers. Fused mock mode is unavailable.</string>
     <string name="status_stopping">Stopping and restoring the real location…</string>
@@ -28,15 +21,11 @@
     <string name="error_not_a_number">Use decimal degrees, for example 37.7749 and -122.4194.</string>
     <string name="error_latitude_range">Latitude must be between -90 and 90.</string>
     <string name="error_longitude_range">Longitude must be between -180 and 180.</string>
-    <string name="error_location_permission">Location permission is required to start the mock location service.</string>
-    <string name="error_location_disabled">Turn on device location, then start again.</string>
     <string name="notification_channel_name">Mock location</string>
     <string name="notification_channel_description">Shown while PinMover is feeding a mock location.</string>
     <string name="notification_title">PinMover is mocking location</string>
     <string name="notification_text">Holding %1$s</string>
-    <string name="notification_text_route">%1$s · %2$d%%</string>
 
-    <string name="setup_title">Setup</string>
     <string name="setup_progress">Step %1$d of %2$d</string>
     <string name="setup_back">Back</string>
     <string name="setup_continue">Continue</string>
@@ -197,7 +186,6 @@
     <string name="map_selected_pin">Selected pin</string>
     <string name="map_empty_pin">Tap the map or search</string>
     <string name="map_empty_pin_body">Choose a point, search a place, or enter coordinates.</string>
-    <string name="map_accuracy_line">Mock accuracy 5 m</string>
     <string name="map_unavailable_body">Map unavailable. Enter coordinates or search.</string>
     <string name="map_attribution">© OpenStreetMap</string>
     <string name="map_content_description">Map, selected pin %1$s</string>
@@ -210,7 +198,7 @@
     <string name="settings_setup_body">Review Developer options, mock-app selection, and location checks.</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_body">Places and routes stay on this device. PinMover has no ads and no analytics. Tap to open the privacy policy.</string>
-    <string name="settings_privacy_url">https://vkrv.github.io/mock-location/privacy/</string>
+    <string name="settings_privacy_url">https://pinmover.rzr2.com/privacy</string>
     <string name="settings_licenses">Licenses</string>
     <string name="settings_licenses_body">Map, search, and open-source notices.</string>
     <string name="settings_about">About</string>
@@ -226,7 +214,6 @@
     <string name="overlay_rationale_denial">If you deny this, fixed-pin and route mocking still work. Stop stays in the app, the notification, and the tile.</string>
     <string name="overlay_allow">Allow display over other apps</string>
     <string name="joystick_entry">Joystick</string>
-    <string name="joystick_entry_body">Move the mock pin with a floating pad over other apps.</string>
     <string name="joystick_pad">Joystick pad. Drag to move the mock location.</string>
     <string name="joystick_collapse">Collapse joystick</string>
     <string name="joystick_expand">Expand joystick</string>
@@ -239,7 +226,6 @@
     <string name="widget_resume_route">Resume route</string>
     <string name="widget_stop_confirm">Stop mocking and restore the real location?</string>
     <string name="notification_show_controls">Show controls</string>
-    <string name="notification_title_on">PinMover mock location on</string>
     <string name="settings_mock_session">Mock session</string>
     <string name="settings_show_widget">Show playback controls over other apps</string>
     <string name="settings_show_widget_body">When a route plays, show Rewind, Pause, and Fast-forward over other apps.</string>
@@ -251,7 +237,6 @@
     <string name="settings_default_speed">Default joystick speed</string>
     <string name="tile_content_on">PinMover mock location on</string>
     <string name="tile_content_off">PinMover mock location off</string>
-    <string name="status_chip_joystick">Joystick</string>
     <string name="route_loop_body">Repeat the route from the start after the last waypoint.</string>
     <string name="route_reverse_body">Play from the last waypoint back to the first.</string>
     <string name="route_speed_heading">Speed</string>
@@ -309,5 +294,4 @@
     <string name="route_editor_expand">Show route options</string>
     <string name="route_editor_collapse">Hide route options</string>
     <string name="route_sheet_handle">Drag to expand or collapse route options</string>
-    <string name="settings_overlay_section">Overlays</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.test.uiautomator.Until
 import com.rzr2.pinmover.engine.MockEngineStatus
 import com.rzr2.pinmover.engine.MockEngineStore
 import com.rzr2.pinmover.engine.MockSessionStore
+import com.rzr2.pinmover.engine.SessionRestorer
 import com.rzr2.pinmover.map.MapPreferences
 import com.rzr2.pinmover.service.MockLocationService
 import com.rzr2.pinmover.setup.SetupPreferences
@@ -81,6 +82,7 @@ object DeviceSetup {
         allowMockApp()
         grantLocationPermission()
         grantNotificationPermission()
+        SessionRestorer.awaitProcessStart()
         SetupPreferences(context).markFlowFinished()
         MapPreferences(context).clear()
         MockSessionStore(context).clear()
