@@ -116,8 +116,14 @@ ui.tap(tag="pinmover_search_field")
 adb("shell", "input", "text", "Eiffel")
 time.sleep(2.5)
 shot("03-search")
-adb("shell", "input", "keyevent", "KEYCODE_BACK")
-time.sleep(0.6)
+ui.hide_ime()
+if ui.exists(tag="pinmover_search_back"):
+    ui.tap(tag="pinmover_search_back")
+elif ui.exists(tag="pinmover_search_field"):
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.4)
+    if ui.exists(tag="pinmover_search_back"):
+        ui.tap(tag="pinmover_search_back")
 
 ui.wait_for(tag="pinmover_start")
 ui.tap(tag="pinmover_start")
