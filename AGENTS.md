@@ -38,9 +38,11 @@ adb shell appops set io.github.vkrv.pinmover SYSTEM_ALERT_WINDOW allow
 GitHub Actions runs on every pull request and on pushes to `main`:
 
 1. `lintDebug`, `testDebugUnitTest`, `assembleDebug`
-2. Instrumented tests on Google APIs emulators, API 29 and API 36, including the separate `:locationclient` mock-location proof
+2. Instrumented tests on Google APIs emulators, API 29 and API 36, including the separate `:locationclient` mock-location proof and the step 8 reliability checks
+3. Instrumented tests on the API 37.0 Google APIs emulator
+4. Nightly 30-minute screen-off soak on API 36 (`.github/workflows/nightly-soak.yml`)
 
-Artifacts: debug APK, location-client APK, unit/lint reports, instrumented reports, emulator screenshots of the running map session, and design-QA captures of setup, map, search, coordinates, Places, Routes, playback, overlays, licenses, and tile-failure fallback in light, dark, and font scale 2.0, plus a compact-width API 36 set.
+Artifacts: debug APK, location-client APK, unit/lint reports, instrumented reports, emulator screenshots of the running map session, and design-QA captures of setup, map, search, coordinates, Places, Routes, playback, overlays, Settings, Keep running, licenses, and tile-failure fallback in light, dark, and font scale 2.0, plus a compact-width API 36 set.
 
 ## Testing notes
 

@@ -70,7 +70,9 @@ def find_node(root, tag=None, text=None):
             or tag in content_desc
         ):
             return node
-        if text and node.attrib.get("text") == text:
+        if text and (
+            node.attrib.get("text") == text or node.attrib.get("content-desc") == text
+        ):
             return node
     return None
 
@@ -168,7 +170,36 @@ def dismiss_location_off_warning():
         time.sleep(0.2)
 
 
+def dismiss_crash_dialog():
+    root = dump_ui()
+    packages = {node.attrib.get("package", "") for node in root.iter("node")}
+    if "android" not in packages and "com.android.systemui" not in packages:
+        return
+    for label in ("Close app", "Close", "OK", "Wait"):
+        node = find_node(root, text=label)
+        if node is not None:
+            x, y = bounds_center(node)
+            subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
+            time.sleep(0.4)
+            return
+
+
+def stop_session_if_running():
+    try:
+        launch()
+        dismiss_crash_dialog()
+        dismiss_location_off_warning()
+        if exists(tag="pinmover_stop"):
+            tap(tag="pinmover_stop")
+            time.sleep(0.8)
+    except Exception:
+        pass
+
+
 def force_stop():
+    # Step 8 resumes a live persisted session on the next launch. Design-QA
+    # must Stop first so later idle screenshots are not a resumed mock.
+    stop_session_if_running()
     subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
     time.sleep(0.4)
 

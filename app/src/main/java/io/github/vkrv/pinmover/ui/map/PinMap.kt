@@ -76,6 +76,7 @@ fun PinMap(
     routeWaypoints: List<GeoCoordinate> = emptyList(),
     playbackPosition: GeoCoordinate? = null,
     onWaypointMoved: ((Int, GeoCoordinate) -> Unit)? = null,
+    attributionBottomMarginPx: Int = 280,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -177,7 +178,7 @@ fun PinMap(
                     mapRef = map
                     map.uiSettings.isAttributionEnabled = true
                     map.uiSettings.isLogoEnabled = false
-                    map.uiSettings.setAttributionMargins(16, 0, 0, 280)
+                    map.uiSettings.setAttributionMargins(16, 0, 0, attributionBottomMarginPx)
                     map.addOnMapClickListener { latLng ->
                         currentClick(GeoCoordinate(latLng.latitude, latLng.longitude))
                         true
@@ -313,6 +314,10 @@ fun PinMap(
 
     LaunchedEffect(darkTheme) {
         mapView.setBackgroundColor(mapLoadColor(darkTheme))
+    }
+
+    LaunchedEffect(mapRef, attributionBottomMarginPx) {
+        mapRef?.uiSettings?.setAttributionMargins(16, 0, 0, attributionBottomMarginPx)
     }
 
     LaunchedEffect(mapRef, styleReady, selectedPin, routeWaypoints, playbackPosition) {

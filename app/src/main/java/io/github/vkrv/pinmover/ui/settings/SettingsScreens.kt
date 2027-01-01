@@ -2,11 +2,15 @@ package io.github.vkrv.pinmover.ui.settings
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -50,30 +53,46 @@ import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.BuildConfig
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.RouteSpeed
+import io.github.vkrv.pinmover.domain.RouteSpeedPreset
+import io.github.vkrv.pinmover.domain.SetupEvaluation
+import io.github.vkrv.pinmover.domain.SetupIssue
 import io.github.vkrv.pinmover.overlay.OverlayPermission
 import io.github.vkrv.pinmover.overlay.OverlayPreferences
 import io.github.vkrv.pinmover.service.MockLocationService
+import io.github.vkrv.pinmover.settings.AppearancePreferences
+import io.github.vkrv.pinmover.settings.DistanceUnits
+import io.github.vkrv.pinmover.settings.ThemePreference
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 import kotlin.math.min
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    evaluation: SetupEvaluation,
     onOpenSetup: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenKeepRunning: () -> Unit,
+    onFixIssue: (SetupIssue) -> Unit,
     onRequestOverlay: () -> Unit = {},
 ) {
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
     val overlayPreferences = remember { OverlayPreferences(context) }
+    val appearance = remember { AppearancePreferences(context) }
     var showWidget by remember { mutableStateOf(overlayPreferences.showPlaybackWidget) }
     var joystickSize by remember { mutableIntStateOf(overlayPreferences.joystickSizeDp) }
     var joystickOpacity by remember { mutableFloatStateOf(overlayPreferences.joystickOpacity) }
     var defaultSpeed by remember { mutableStateOf(overlayPreferences.defaultSpeedMps) }
+    var theme by remember { mutableStateOf(appearance.theme) }
+    var dynamicColor by remember { mutableStateOf(appearance.dynamicColor) }
+    var units by remember { mutableStateOf(appearance.units) }
+    var keepLastPin by remember { mutableStateOf(appearance.keepLastPin) }
     val overlayGranted = OverlayPermission.canDraw(context)
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(PinMoverTestTags.SETTINGS),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_settings)) }) },
     ) { innerPadding ->
@@ -85,14 +104,124 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
+            SettingsSection(stringResource(R.string.settings_setup))
             SettingsRow(
                 title = stringResource(R.string.settings_setup),
                 body = stringResource(R.string.settings_setup_body),
                 onClick = onOpenSetup,
             )
+            SetupCheckRow(
+                title = stringResource(R.string.setup_ready_developer),
+                ready = SetupIssue.DeveloperOptionsOff !in evaluation.blocking &&
+                    SetupIssue.DeveloperOptionsUnavailable !in evaluation.blocking,
+                onFix = {
+                    onFixIssue(
+                        evaluation.blocking.firstOrNull {
+                            it == SetupIssue.DeveloperOptionsOff ||
+                                it == SetupIssue.DeveloperOptionsUnavailable
+                        } ?: SetupIssue.DeveloperOptionsOff,
+                    )
+                },
+            )
+            SetupCheckRow(
+                title = stringResource(R.string.setup_ready_mock_app),
+                ready = SetupIssue.MockAppNotSelected !in evaluation.blocking &&
+                    SetupIssue.MockMarkerMissing !in evaluation.blocking,
+                onFix = { onFixIssue(SetupIssue.MockAppNotSelected) },
+            )
+            SetupCheckRow(
+                title = stringResource(R.string.setup_ready_location_permission),
+                ready = SetupIssue.LocationPermissionDenied !in evaluation.blocking &&
+                    SetupIssue.LocationPermissionPermanentlyDenied !in evaluation.blocking,
+                onFix = {
+                    onFixIssue(
+                        evaluation.blocking.firstOrNull {
+                            it == SetupIssue.LocationPermissionDenied ||
+                                it == SetupIssue.LocationPermissionPermanentlyDenied
+                        } ?: SetupIssue.LocationPermissionDenied,
+                    )
+                },
+            )
+            SetupCheckRow(
+                title = stringResource(R.string.setup_ready_device_location),
+                ready = SetupIssue.DeviceLocationOff !in evaluation.blocking,
+                onFix = { onFixIssue(SetupIssue.DeviceLocationOff) },
+            )
+            SetupCheckRow(
+                title = stringResource(R.string.setup_ready_notifications),
+                ready = !evaluation.notificationsDenied,
+                warning = evaluation.notificationsDenied,
+                onFix = { onFixIssue(SetupIssue.NotificationsDenied) },
+            )
+
+            SettingsSection(stringResource(R.string.settings_mock_session))
             Text(
-                text = stringResource(R.string.settings_mock_session),
+                text = stringResource(R.string.settings_default_speed),
                 style = MaterialTheme.typography.titleMedium,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                FilterChip(
+                    selected = RouteSpeed.presetOf(defaultSpeed) == RouteSpeedPreset.Walk,
+                    onClick = {
+                        defaultSpeed = RouteSpeed.WALK_MPS
+                        overlayPreferences.defaultSpeedMps = defaultSpeed
+                    },
+                    label = { Text(stringResource(R.string.route_speed_walk)) },
+                )
+                FilterChip(
+                    selected = RouteSpeed.presetOf(defaultSpeed) == RouteSpeedPreset.Cycle,
+                    onClick = {
+                        defaultSpeed = RouteSpeed.CYCLE_MPS
+                        overlayPreferences.defaultSpeedMps = defaultSpeed
+                    },
+                    label = { Text(stringResource(R.string.route_speed_cycle)) },
+                )
+                FilterChip(
+                    selected = RouteSpeed.presetOf(defaultSpeed) == RouteSpeedPreset.Drive,
+                    onClick = {
+                        defaultSpeed = RouteSpeed.DRIVE_MPS
+                        overlayPreferences.defaultSpeedMps = defaultSpeed
+                    },
+                    label = { Text(stringResource(R.string.route_speed_drive)) },
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_units),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(PinMoverTestTags.SETTINGS_UNITS),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                FilterChip(
+                    selected = units == DistanceUnits.Metric,
+                    onClick = {
+                        units = DistanceUnits.Metric
+                        appearance.units = units
+                    },
+                    label = { Text(stringResource(R.string.settings_units_metric)) },
+                )
+                FilterChip(
+                    selected = units == DistanceUnits.Imperial,
+                    onClick = {
+                        units = DistanceUnits.Imperial
+                        appearance.units = units
+                    },
+                    label = { Text(stringResource(R.string.settings_units_imperial)) },
+                )
+            }
+            ToggleSetting(
+                title = stringResource(R.string.settings_keep_last_pin),
+                body = stringResource(R.string.settings_keep_last_pin_body),
+                checked = keepLastPin,
+                onCheckedChange = {
+                    keepLastPin = it
+                    appearance.keepLastPin = it
+                },
             )
             SettingsRow(
                 title = stringResource(R.string.overlay_rationale_title),
@@ -106,63 +235,18 @@ fun SettingsScreen(
                 onClick = onRequestOverlay,
                 testTag = PinMoverTestTags.SETTINGS_OVERLAY,
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(PinMoverTestTags.SETTINGS_WIDGET),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_show_widget),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_show_widget_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = showWidget,
-                    onCheckedChange = { enabled ->
-                        showWidget = enabled
-                        overlayPreferences.showPlaybackWidget = enabled
-                        if (enabled && !overlayGranted) onRequestOverlay()
-                        MockLocationService.notifyOverlaysChanged(context)
-                    },
-                )
-            }
-            Text(
-                text = stringResource(R.string.settings_default_speed),
-                style = MaterialTheme.typography.titleMedium,
+            ToggleSetting(
+                title = stringResource(R.string.settings_show_widget),
+                body = stringResource(R.string.settings_show_widget_body),
+                checked = showWidget,
+                testTag = PinMoverTestTags.SETTINGS_WIDGET,
+                onCheckedChange = { enabled ->
+                    showWidget = enabled
+                    overlayPreferences.showPlaybackWidget = enabled
+                    if (enabled && !overlayGranted) onRequestOverlay()
+                    MockLocationService.notifyOverlaysChanged(context)
+                },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                FilterChip(
-                    selected = RouteSpeed.presetOf(defaultSpeed) == io.github.vkrv.pinmover.domain.RouteSpeedPreset.Walk,
-                    onClick = {
-                        defaultSpeed = RouteSpeed.WALK_MPS
-                        overlayPreferences.defaultSpeedMps = defaultSpeed
-                    },
-                    label = { Text(stringResource(R.string.route_speed_walk)) },
-                )
-                FilterChip(
-                    selected = RouteSpeed.presetOf(defaultSpeed) == io.github.vkrv.pinmover.domain.RouteSpeedPreset.Cycle,
-                    onClick = {
-                        defaultSpeed = RouteSpeed.CYCLE_MPS
-                        overlayPreferences.defaultSpeedMps = defaultSpeed
-                    },
-                    label = { Text(stringResource(R.string.route_speed_cycle)) },
-                )
-                FilterChip(
-                    selected = RouteSpeed.presetOf(defaultSpeed) == io.github.vkrv.pinmover.domain.RouteSpeedPreset.Drive,
-                    onClick = {
-                        defaultSpeed = RouteSpeed.DRIVE_MPS
-                        overlayPreferences.defaultSpeedMps = defaultSpeed
-                    },
-                    label = { Text(stringResource(R.string.route_speed_drive)) },
-                )
-            }
             Text(
                 text = stringResource(R.string.settings_joystick_size),
                 style = MaterialTheme.typography.titleMedium,
@@ -192,21 +276,138 @@ fun SettingsScreen(
                 modifier = Modifier.testTag(PinMoverTestTags.SETTINGS_JOYSTICK_OPACITY),
             )
             JoystickPreview(sizeDp = joystickSize, opacity = joystickOpacity)
+
+            SettingsSection(stringResource(R.string.settings_keep_running))
+            SettingsRow(
+                title = stringResource(R.string.settings_keep_running),
+                body = stringResource(R.string.settings_keep_running_body),
+                onClick = onOpenKeepRunning,
+                testTag = PinMoverTestTags.SETTINGS_KEEP_RUNNING,
+            )
+
+            SettingsSection(stringResource(R.string.settings_appearance))
+            Text(
+                text = stringResource(R.string.settings_theme),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(PinMoverTestTags.SETTINGS_THEME),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                FilterChip(
+                    selected = theme == ThemePreference.System,
+                    onClick = {
+                        theme = ThemePreference.System
+                        appearance.theme = theme
+                    },
+                    label = { Text(stringResource(R.string.settings_theme_system)) },
+                )
+                FilterChip(
+                    selected = theme == ThemePreference.Light,
+                    onClick = {
+                        theme = ThemePreference.Light
+                        appearance.theme = theme
+                    },
+                    label = { Text(stringResource(R.string.settings_theme_light)) },
+                )
+                FilterChip(
+                    selected = theme == ThemePreference.Dark,
+                    onClick = {
+                        theme = ThemePreference.Dark
+                        appearance.theme = theme
+                    },
+                    label = { Text(stringResource(R.string.settings_theme_dark)) },
+                )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ToggleSetting(
+                    title = stringResource(R.string.settings_dynamic_color),
+                    body = stringResource(R.string.settings_dynamic_color_body),
+                    checked = dynamicColor,
+                    testTag = PinMoverTestTags.SETTINGS_DYNAMIC_COLOR,
+                    onCheckedChange = {
+                        dynamicColor = it
+                        appearance.dynamicColor = it
+                    },
+                )
+            }
+
+            SettingsSection(stringResource(R.string.settings_privacy))
             SettingsRow(
                 title = stringResource(R.string.settings_privacy),
                 body = stringResource(R.string.settings_privacy_body),
             )
+            SettingsSection(stringResource(R.string.settings_licenses))
             SettingsRow(
                 title = stringResource(R.string.settings_licenses),
                 body = stringResource(R.string.settings_licenses_body),
                 onClick = onOpenLicenses,
                 testTag = PinMoverTestTags.LICENSES,
             )
+            SettingsSection(stringResource(R.string.settings_about))
             SettingsRow(
                 title = stringResource(R.string.settings_about),
                 body = stringResource(R.string.settings_about_body, BuildConfig.VERSION_NAME),
+                testTag = PinMoverTestTags.SETTINGS_ABOUT,
             )
         }
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = PinMoverThemeTokens.spacing.xs),
+    )
+}
+
+@Composable
+private fun SetupCheckRow(
+    title: String,
+    ready: Boolean,
+    onFix: () -> Unit,
+    warning: Boolean = false,
+) {
+    SettingsRow(
+        title = title,
+        body = stringResource(
+            when {
+                ready -> R.string.setup_status_ready
+                warning -> R.string.setup_status_denied
+                else -> R.string.setup_status_needed
+            },
+        ),
+        onClick = if (ready) null else onFix,
+    )
+}
+
+@Composable
+private fun ToggleSetting(
+    title: String,
+    body: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

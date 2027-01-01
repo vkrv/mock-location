@@ -13,9 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -27,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +66,8 @@ fun JoystickOverlay(
     ) {
         if (collapsed) {
             val expandDescription = stringResource(R.string.joystick_expand)
+            val puckRing = MaterialTheme.colorScheme.primary
+            val puckFill = MaterialTheme.colorScheme.primaryContainer
             Surface(
                 onClick = onExpand,
                 modifier = Modifier
@@ -81,21 +85,18 @@ fun JoystickOverlay(
                         )
                     },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = opacity),
+                color = puckFill.copy(alpha = opacity),
                 shadowElevation = 6.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Canvas(modifier = Modifier.size(22.dp)) {
+                    Canvas(modifier = Modifier.size(24.dp)) {
                         drawCircle(
-                            color = androidx.compose.ui.graphics.Color.Unspecified,
-                        )
-                        drawCircle(
-                            color = androidx.compose.ui.graphics.Color(0xFF0F6E6B),
+                            color = puckRing,
                             radius = size.minDimension / 2.4f,
                             style = Stroke(width = 4f),
                         )
                         drawCircle(
-                            color = androidx.compose.ui.graphics.Color(0xFF0F6E6B),
+                            color = puckRing,
                             radius = size.minDimension / 6f,
                         )
                     }
@@ -108,16 +109,14 @@ fun JoystickOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = opacity),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 4.dp,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(
-                            modifier = Modifier.pointerInput(Unit) {
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .pointerInput(Unit) {
                                 detectDragGestures(
                                     onDragEnd = onDragWindowEnd,
                                     onDragCancel = onDragWindowEnd,
@@ -127,32 +126,41 @@ fun JoystickOverlay(
                                     },
                                 )
                             },
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalIconButton(
+                            onClick = onCollapse,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(PinMoverTestTags.JOYSTICK_COLLAPSE),
                         ) {
-                            IconButton(
-                                onClick = onCollapse,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag(PinMoverTestTags.JOYSTICK_COLLAPSE),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.UnfoldLess,
-                                    contentDescription = stringResource(R.string.joystick_collapse),
-                                )
-                            }
-                            IconButton(
-                                onClick = onClose,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag(PinMoverTestTags.JOYSTICK_CLOSE),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.joystick_close),
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.UnfoldLess,
+                                contentDescription = stringResource(R.string.joystick_collapse),
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
+                        FilledTonalIconButton(
+                            onClick = onClose,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(PinMoverTestTags.JOYSTICK_CLOSE),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.joystick_close),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = opacity),
+                    shadowElevation = 8.dp,
+                ) {
+                    Box(modifier = Modifier.padding(8.dp)) {
                         JoystickPad(
                             sizeDp = padSizeDp,
                             onVector = onVector,
@@ -201,6 +209,7 @@ private fun JoystickPad(
     val ring = MaterialTheme.colorScheme.primary
     val knob = MaterialTheme.colorScheme.primaryContainer
     val onKnob = MaterialTheme.colorScheme.onPrimaryContainer
+    val haptics = LocalHapticFeedback.current
     var knobX by remember { mutableFloatStateOf(0f) }
     var knobY by remember { mutableFloatStateOf(0f) }
     val description = stringResource(R.string.joystick_pad)
@@ -211,10 +220,14 @@ private fun JoystickPad(
             .semantics { contentDescription = description }
             .pointerInput(sizeDp) {
                 detectDragGestures(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
                     onDragEnd = {
                         knobX = 0f
                         knobY = 0f
                         onVector(0f, 0f)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onDragCancel = {
                         knobX = 0f

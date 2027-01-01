@@ -6,10 +6,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.vkrv.pinmover.debug.DebugLaunch
 import io.github.vkrv.pinmover.domain.MapEndpoints
+import io.github.vkrv.pinmover.engine.MockEngineStore
+import io.github.vkrv.pinmover.engine.SessionRestorer
+import io.github.vkrv.pinmover.settings.AppearanceStore
+import io.github.vkrv.pinmover.settings.ThemePreference
 import io.github.vkrv.pinmover.ui.PinMoverApp
 import io.github.vkrv.pinmover.ui.theme.PinMoverTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,11 +29,32 @@ class MainActivity : ComponentActivity() {
         applyDebugLaunchHooks()
         val nightOverride = debugNightOverride()
         setContent {
-            val darkTheme = nightOverride ?: isSystemInDarkTheme()
-            PinMoverTheme(darkTheme = darkTheme) {
+            val appearance by AppearanceStore.state.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = nightOverride ?: when (appearance.theme) {
+                ThemePreference.Light -> false
+                ThemePreference.Dark -> true
+                ThemePreference.System -> systemDark
+            }
+            PinMoverTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
                 PinMoverApp(darkTheme = darkTheme)
             }
         }
+        // The mock service updates status off the main thread. Request a frame so
+        // Stop returns the sheet, and the accessibility tree UiAutomator dumps,
+        // to Idle even when the window would otherwise stay on the last frame.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                MockEngineStore.status.collect {
+                    window.decorView.postInvalidateOnAnimation()
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        SessionRestorer.onVisibleLaunch(this)
     }
 
     /**
@@ -32,11 +63,13 @@ class MainActivity : ComponentActivity() {
      */
     private fun debugNightOverride(): Boolean? {
         if (!isDebuggable()) return null
-        return when (intent.getStringExtra(EXTRA_NIGHT_MODE)) {
+        val override = when (intent.getStringExtra(EXTRA_NIGHT_MODE)) {
             "yes" -> true
             "no" -> false
             else -> null
         }
+        DebugLaunch.nightMode = override
+        return override
     }
 
     private fun applyDebugEndpointOverrides() {

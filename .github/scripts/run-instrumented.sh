@@ -4,6 +4,7 @@
 set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
+API_MAJOR="${API_LEVEL%%.*}"
 PINMOVER="io.github.vkrv.pinmover"
 CLIENT="io.github.vkrv.pinmover.locationclient"
 
@@ -17,11 +18,11 @@ grant_runtime_permissions() {
   if adb shell pm path "$CLIENT" >/dev/null 2>&1; then
     adb shell pm grant "$CLIENT" android.permission.ACCESS_FINE_LOCATION || true
     adb shell pm grant "$CLIENT" android.permission.ACCESS_COARSE_LOCATION || true
-    if [ "$API_LEVEL" -ge 29 ]; then
+    if [ "$API_MAJOR" -ge 29 ]; then
       adb shell pm grant "$CLIENT" android.permission.ACCESS_BACKGROUND_LOCATION || true
     fi
   fi
-  if [ "$API_LEVEL" -ge 33 ]; then
+  if [ "$API_MAJOR" -ge 33 ]; then
     adb shell pm grant "$PINMOVER" android.permission.POST_NOTIFICATIONS || true
   fi
 }

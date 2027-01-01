@@ -4,9 +4,11 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,10 +42,13 @@ import io.github.vkrv.pinmover.domain.GeoCoordinate
 import io.github.vkrv.pinmover.domain.PlaceSearchOutcome
 import io.github.vkrv.pinmover.domain.SetupEvaluation
 import io.github.vkrv.pinmover.domain.SetupIssue
+import io.github.vkrv.pinmover.engine.InterruptReason
 import io.github.vkrv.pinmover.engine.MockEngineStatus
+import io.github.vkrv.pinmover.engine.MockSessionStore
 import io.github.vkrv.pinmover.engine.PlaybackSessionState
 import io.github.vkrv.pinmover.map.MapHttp
 import io.github.vkrv.pinmover.map.MapPreferences
+import io.github.vkrv.pinmover.settings.AppearancePreferences
 import io.github.vkrv.pinmover.search.PhotonPlaceSearchClient
 import io.github.vkrv.pinmover.search.PlaceSearchController
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
@@ -86,6 +91,8 @@ fun MapHomeScreen(
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
     val preferences = remember { MapPreferences(context) }
+    val appearance = remember { AppearancePreferences(context) }
+    val sessionStore = remember { MockSessionStore(context) }
     val searchController = remember {
         PlaceSearchController(PhotonPlaceSearchClient(MapHttp.userAgent()))
     }
@@ -99,9 +106,12 @@ fun MapHomeScreen(
         ) == 0f
     }
 
-    var pinLat by rememberSaveable { mutableStateOf(preferences.lastPin()?.latitude) }
-    var pinLon by rememberSaveable { mutableStateOf(preferences.lastPin()?.longitude) }
-    var placeLabel by rememberSaveable { mutableStateOf(preferences.lastLabel()) }
+    val restoredPin = if (appearance.keepLastPin) preferences.lastPin() else null
+    var pinLat by rememberSaveable { mutableStateOf(restoredPin?.latitude) }
+    var pinLon by rememberSaveable { mutableStateOf(restoredPin?.longitude) }
+    var placeLabel by rememberSaveable { mutableStateOf(if (appearance.keepLastPin) preferences.lastLabel() else null) }
+    var interrupted by remember { mutableStateOf(sessionStore.read().interrupted) }
+    var interruptReason by remember { mutableStateOf(sessionStore.read().interruptReason) }
     var cameraLat by rememberSaveable { mutableStateOf(pinLat ?: 20.0) }
     var cameraLon by rememberSaveable { mutableStateOf(pinLon ?: 0.0) }
     var cameraZoom by rememberSaveable { mutableStateOf(if (pinLat != null) 14.0 else 2.0) }
@@ -175,6 +185,12 @@ fun MapHomeScreen(
         }
     }
 
+    LaunchedEffect(engineStatus) {
+        val record = sessionStore.read()
+        interrupted = record.interrupted
+        interruptReason = record.interruptReason
+    }
+
     LaunchedEffect(searchOpen) {
         onSearchVisible(searchOpen)
     }
@@ -241,11 +257,12 @@ fun MapHomeScreen(
         return
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val sheetMaxHeight = (maxHeight - 88.dp).coerceAtLeast(240.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -320,6 +337,19 @@ fun MapHomeScreen(
                     modifier = Modifier.padding(top = spacing.sm),
                 )
             }
+            if (interrupted && engineStatus !is MockEngineStatus.Running) {
+                ReadinessBanner(
+                    message = interruptMessage(interruptReason),
+                    actionLabel = stringResource(R.string.session_stopped_dismiss),
+                    onAction = {
+                        sessionStore.consumeInterrupted()
+                        interrupted = false
+                    },
+                    warning = true,
+                    testTag = PinMoverTestTags.SESSION_STOPPED_BANNER,
+                    modifier = Modifier.padding(top = spacing.sm),
+                )
+            }
             if (evaluation.notificationsDenied) {
                 ReadinessBanner(
                     message = stringResource(R.string.banner_notifications),
@@ -381,6 +411,7 @@ fun MapHomeScreen(
                 )
             } else {
                 SelectedPinSheet(
+                    modifier = Modifier.heightIn(max = sheetMaxHeight),
                     pin = pin,
                     placeLabel = placeLabel,
                     engineStatus = engineStatus,
@@ -454,4 +485,16 @@ private fun bannerAction(issue: SetupIssue): String = when (issue) {
     SetupIssue.LocationPermissionPermanentlyDenied -> stringResource(R.string.setup_open_app_settings)
     SetupIssue.DeviceLocationOff -> stringResource(R.string.setup_open_location_settings)
     SetupIssue.NotificationsDenied -> stringResource(R.string.setup_open_notification_settings)
+}
+
+@Composable
+private fun interruptMessage(reason: InterruptReason): String = when (reason) {
+    InterruptReason.Reboot -> stringResource(R.string.session_stopped_reboot)
+    InterruptReason.PermissionLost -> stringResource(R.string.session_stopped_permission)
+    InterruptReason.LocationOff -> stringResource(R.string.session_stopped_location_off)
+    InterruptReason.MockAppRevoked -> stringResource(R.string.banner_mock_revoked)
+    InterruptReason.ResumeFailed,
+    InterruptReason.ProcessClosed,
+    InterruptReason.None,
+    -> stringResource(R.string.session_stopped_closed)
 }

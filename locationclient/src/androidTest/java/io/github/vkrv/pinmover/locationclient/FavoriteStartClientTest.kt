@@ -190,6 +190,8 @@ class FavoriteStartClientTest {
             if (dumpHierarchy().contains("Idle. Real location is unchanged.")) return
             SystemClock.sleep(400)
         }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "Idle sentence missing after favorite stop\n$xml")
         throw AssertionError("PinMover did not return to idle after stop")
     }
 

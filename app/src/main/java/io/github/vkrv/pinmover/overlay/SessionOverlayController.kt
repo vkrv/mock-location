@@ -8,10 +8,13 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import io.github.vkrv.pinmover.debug.DebugLaunch
 import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.engine.PlaybackWidgetMapper
 import io.github.vkrv.pinmover.engine.ScanDirection
 import io.github.vkrv.pinmover.service.MockLocationService
+import io.github.vkrv.pinmover.settings.AppearancePreferences
+import io.github.vkrv.pinmover.settings.ThemePreference
 import io.github.vkrv.pinmover.ui.overlay.JoystickOverlay
 import io.github.vkrv.pinmover.ui.overlay.PlaybackWidgetOverlay
 import io.github.vkrv.pinmover.ui.theme.PinMoverTheme
@@ -115,7 +118,7 @@ class SessionOverlayController(
                 joystickActive = preferences.joystickEnabled && joystick != null,
             )
             if (!live.visible) return@show
-            PinMoverTheme(darkTheme = isDark()) {
+            PinMoverTheme(darkTheme = isDark(), dynamicColor = dynamicColor()) {
                 PlaybackWidgetOverlay(
                     state = live,
                     onRewind = { MockLocationService.rewind(context) },
@@ -147,7 +150,7 @@ class SessionOverlayController(
                         widgetHost.moveTo(OverlayPosition(widgetX, widgetY, OverlayEdge.End.name))
                     },
                     onDragEnd = {
-                        val snapped = snap(widgetX, widgetY, if (live.collapsed) 48 else 320, if (live.collapsed) 48 else 140)
+                        val snapped = snap(widgetX, widgetY, if (live.collapsed) 48 else 320, if (live.collapsed) 48 else 156)
                         widgetX = snapped.x
                         widgetY = snapped.y
                         widgetHost.moveTo(snapped)
@@ -176,7 +179,7 @@ class SessionOverlayController(
         joystickHost.show(position) {
             val joystick by io.github.vkrv.pinmover.engine.JoystickStore.state.collectAsState()
             val speed = joystick?.fix?.selectedSpeedMps ?: preferences.defaultSpeedMps
-            PinMoverTheme(darkTheme = isDark()) {
+            PinMoverTheme(darkTheme = isDark(), dynamicColor = dynamicColor()) {
                 JoystickOverlay(
                     collapsed = preferences.joystickCollapsed,
                     padSizeDp = preferences.joystickSizeDp,
@@ -202,7 +205,7 @@ class SessionOverlayController(
                     },
                     onDragWindowEnd = {
                         val width = if (preferences.joystickCollapsed) 48 else preferences.joystickSizeDp + 48
-                        val height = if (preferences.joystickCollapsed) 48 else preferences.joystickSizeDp + 160
+                        val height = if (preferences.joystickCollapsed) 48 else preferences.joystickSizeDp + 208
                         val snapped = snap(joystickX, joystickY, width, height)
                         joystickX = snapped.x
                         joystickY = snapped.y
@@ -217,7 +220,7 @@ class SessionOverlayController(
     private fun currentWidgetPosition(collapsed: Boolean): OverlayPosition {
         val saved = preferences.widgetPosition()
         val width = if (collapsed) dp(48) else dp(320)
-        val height = if (collapsed) dp(48) else dp(140)
+        val height = if (collapsed) dp(48) else dp(156)
         return if (saved != null) {
             OverlaySnap.clamp(saved, width, height, screenWidth(), screenHeight(), dp(12))
         } else {
@@ -236,7 +239,7 @@ class SessionOverlayController(
     private fun currentJoystickPosition(collapsed: Boolean): OverlayPosition {
         val saved = preferences.joystickPosition()
         val width = if (collapsed) dp(48) else dp(preferences.joystickSizeDp + 48)
-        val height = if (collapsed) dp(48) else dp(preferences.joystickSizeDp + 160)
+        val height = if (collapsed) dp(48) else dp(preferences.joystickSizeDp + 208)
         return if (saved != null) {
             OverlaySnap.clamp(saved, width, height, screenWidth(), screenHeight(), dp(12))
         } else {
@@ -264,9 +267,18 @@ class SessionOverlayController(
         )
 
     private fun isDark(): Boolean {
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return night == Configuration.UI_MODE_NIGHT_YES
+        DebugLaunch.nightMode?.let { return it }
+        return when (AppearancePreferences(context).theme) {
+            ThemePreference.Light -> false
+            ThemePreference.Dark -> true
+            ThemePreference.System -> {
+                val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                night == Configuration.UI_MODE_NIGHT_YES
+            }
+        }
     }
+
+    private fun dynamicColor(): Boolean = AppearancePreferences(context).dynamicColor
 
     private fun screenWidth(): Int = metrics().widthPixels
 

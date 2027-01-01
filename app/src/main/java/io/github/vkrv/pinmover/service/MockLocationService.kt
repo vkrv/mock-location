@@ -12,12 +12,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.GeoCoordinate
+import io.github.vkrv.pinmover.engine.BootIdentity
+import io.github.vkrv.pinmover.engine.InterruptReason
 import io.github.vkrv.pinmover.engine.JoystickController
 import io.github.vkrv.pinmover.engine.JoystickStore
 import io.github.vkrv.pinmover.engine.MockEngineEvent
@@ -30,6 +33,14 @@ import io.github.vkrv.pinmover.engine.PlaybackController
 import io.github.vkrv.pinmover.engine.PlaybackFix
 import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.engine.ScanDirection
+import io.github.vkrv.pinmover.engine.SessionHealth
+import io.github.vkrv.pinmover.engine.SessionHealthIssue
+import io.github.vkrv.pinmover.engine.SessionMode
+import io.github.vkrv.pinmover.engine.SessionRecord
+import io.github.vkrv.pinmover.engine.SessionRestorePolicy
+import io.github.vkrv.pinmover.engine.SessionState
+import io.github.vkrv.pinmover.engine.StickyRestartAction
+import io.github.vkrv.pinmover.setup.AndroidSetupChecker
 import io.github.vkrv.pinmover.overlay.OverlayDump
 import io.github.vkrv.pinmover.overlay.OverlayPreferences
 import io.github.vkrv.pinmover.overlay.SessionOverlayController
@@ -54,21 +65,40 @@ class MockLocationService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var sessionStore: MockSessionStore
     private lateinit var overlayPreferences: OverlayPreferences
+    private lateinit var setupChecker: AndroidSetupChecker
     private var overlays: SessionOverlayController? = null
     private var playback: PlaybackController? = null
     private var joystick: JoystickController? = null
     private var routeName: String = ""
     private var routeId: Long = 0L
+    private var routeReverse: Boolean = false
     private var lastFix: PlaybackFix? = null
+    private var userStopRequested = false
+    private var sessionMode: SessionMode = SessionMode.Fixed
 
     private val tick = object : Runnable {
         override fun run() {
             val activeEngine = engine ?: return
             try {
+                when (currentHealth()) {
+                    SessionHealthIssue.MockAppRevoked -> {
+                        handleSecurityFailure()
+                        return
+                    }
+                    SessionHealthIssue.LocationPermissionLost -> {
+                        handlePermissionLoss()
+                        return
+                    }
+                    SessionHealthIssue.DeviceLocationOff -> {
+                        handleLocationOff()
+                        return
+                    }
+                    SessionHealthIssue.Healthy -> Unit
+                }
                 val sample = nextSample()
                 activeEngine.pushOnce(sample.coordinate, sample.speedMps, sample.bearingDegrees)
                 coordinate = sample.coordinate
-                sessionStore.markActive(sample.coordinate)
+                persistRunning()
                 MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(sample.coordinate))
                 MockEngineStore.onEvent(
                     MockEngineEvent.FusedMockChanged(fusedMockActive = activeEngine.fusedMockActive),
@@ -80,7 +110,8 @@ class MockLocationService : Service() {
                 return
             } catch (error: Exception) {
                 MockEngineStore.onEvent(MockEngineEvent.StopRequested)
-                cleanupEngine()
+                cleanupEngine(clearSession = true)
+                sessionStore.markInterrupted(InterruptReason.ResumeFailed)
                 MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
                 stopForegroundAndSelf()
                 return
@@ -98,14 +129,19 @@ class MockLocationService : Service() {
         worker = Handler(workerThread.looper)
         sessionStore = MockSessionStore(this)
         overlayPreferences = OverlayPreferences(this)
+        setupChecker = AndroidSetupChecker(this)
         overlays = SessionOverlayController(this)
         OverlayDump.clear(this)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        if (intent?.action == null) {
+            return handleStickyRestart()
+        }
+        when (intent.action) {
             ACTION_STOP -> {
+                userStopRequested = true
                 stopMocking()
                 return START_NOT_STICKY
             }
@@ -117,6 +153,7 @@ class MockLocationService : Service() {
                 }
                 startMocking(parsed)
             }
+            ACTION_RESUME_SESSION -> resumeFromRecord(sessionStore.read())
             ACTION_START_ROUTE -> startRoute(intent)
             ACTION_PAUSE -> worker.post { playbackCommand { it.pause() } }
             ACTION_RESUME -> worker.post { playbackCommand { it.resume() } }
@@ -173,7 +210,7 @@ class MockLocationService : Service() {
             }
             else -> stopSelf()
         }
-        return START_NOT_STICKY
+        return if (sessionStore.read().isLive || engine != null) START_STICKY else START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -187,10 +224,14 @@ class MockLocationService : Service() {
         worker.removeCallbacksAndMessages(null)
         overlays?.destroy()
         OverlayDump.clear(this)
-        cleanupEngine()
-        if (MockEngineStore.current() is MockEngineStatus.Running ||
-            MockEngineStore.current() is MockEngineStatus.Starting ||
-            MockEngineStore.current() is MockEngineStatus.Stopping
+        val keepRecord = !userStopRequested && sessionStore.read().isLive
+        cleanupEngine(clearSession = !keepRecord)
+        if (!keepRecord &&
+            (
+                MockEngineStore.current() is MockEngineStatus.Running ||
+                    MockEngineStore.current() is MockEngineStatus.Starting ||
+                    MockEngineStore.current() is MockEngineStatus.Stopping
+                )
         ) {
             MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
         }
@@ -203,9 +244,11 @@ class MockLocationService : Service() {
         lastFix = null
         PlaybackStore.clear()
         closeJoystick(convertToFixed = false)
+        sessionMode = SessionMode.Fixed
+        userStopRequested = false
         if (MockEngineStore.current() is MockEngineStatus.Running) {
             coordinate = target
-            sessionStore.markActive(target)
+            persistRunning()
             startInForeground(target)
             return
         }
@@ -231,6 +274,9 @@ class MockLocationService : Service() {
         val reverse = intent.getBooleanExtra(EXTRA_REVERSE, false)
         routeName = intent.getStringExtra(EXTRA_ROUTE_NAME).orEmpty().ifBlank { "Route" }
         routeId = intent.getLongExtra(EXTRA_ROUTE_ID, 0L)
+        routeReverse = reverse
+        sessionMode = SessionMode.Route
+        userStopRequested = false
         closeJoystick(convertToFixed = false)
         overlayPreferences.widgetClosed = false
         overlayPreferences.widgetCollapsed = false
@@ -242,9 +288,18 @@ class MockLocationService : Service() {
         val first = controller.tick(SystemClock.elapsedRealtime())
         lastFix = first
         PlaybackStore.attach(controller, routeName, routeId)
+        sessionStore.write(
+            currentRecord(first.coordinate, SessionState.Starting).copy(
+                routeLatitudes = waypoints.map { it.latitude },
+                routeLongitudes = waypoints.map { it.longitude },
+                routeReverse = reverse,
+                routeSpeedMps = speed,
+                routeLoop = loop,
+            ),
+        )
         if (MockEngineStore.current() is MockEngineStatus.Running) {
             coordinate = first.coordinate
-            sessionStore.markActive(first.coordinate)
+            persistRunning()
             startInForeground(first.coordinate)
             worker.post {
                 try {
@@ -278,13 +333,14 @@ class MockLocationService : Service() {
             return
         }
         coordinate = target
-        sessionStore.markActive(target)
+        persistStarting(target)
         renewWakeLock()
         worker.post {
             try {
                 val started = MockLocationEngine(this).also { engine = it }
                 startEngine(started)
                 lastEmitElapsedMs = SystemClock.elapsedRealtime()
+                persistRunning(fusedMockExpected = started.fusedMockActive)
                 MockEngineStore.onEvent(
                     MockEngineEvent.StartSucceeded(fusedMockActive = started.fusedMockActive),
                 )
@@ -293,7 +349,7 @@ class MockLocationService : Service() {
             } catch (error: SecurityException) {
                 handleSecurityFailure()
             } catch (error: Exception) {
-                cleanupEngine()
+                cleanupEngine(clearSession = true)
                 MockEngineStore.onEvent(
                     MockEngineEvent.StartFailed(error.message ?: "Could not start mock location"),
                 )
@@ -346,6 +402,8 @@ class MockLocationService : Service() {
         val controller = JoystickController(start, overlayPreferences.defaultSpeedMps)
         joystick = controller
         overlayPreferences.joystickEnabled = true
+        sessionMode = SessionMode.Joystick
+        persistRunning()
         JoystickStore.publish(controller.snapshot(), routePausedForJoystick = playback != null)
         try {
             engine?.pushOnce(start, 0f, 0f)
@@ -368,7 +426,8 @@ class MockLocationService : Service() {
             lastFix = null
             PlaybackStore.clear()
             coordinate = held
-            sessionStore.markActive(held)
+            sessionMode = SessionMode.Fixed
+            persistRunning()
             try {
                 engine?.pushOnce(held, 0f, 0f)
                 MockEngineStore.onEvent(MockEngineEvent.CoordinateUpdated(held))
@@ -386,6 +445,7 @@ class MockLocationService : Service() {
         joystick = null
         JoystickStore.clear()
         overlayPreferences.joystickEnabled = false
+        sessionMode = SessionMode.Route
         controller.resume()
         val fix = controller.snapshot()
         lastFix = fix
@@ -401,18 +461,23 @@ class MockLocationService : Service() {
     }
 
     private fun stopMocking() {
+        userStopRequested = true
+        sessionStore.markStopping()
         MockEngineStore.onEvent(MockEngineEvent.StopRequested)
         worker.post {
             worker.removeCallbacks(tick)
-            cleanupEngine()
-            MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
-            stopForegroundAndSelf()
+            cleanupEngine(clearSession = true)
+            Handler(Looper.getMainLooper()).post {
+                MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
+                stopForegroundAndSelf()
+            }
         }
     }
 
     private fun handleSecurityFailure() {
         worker.removeCallbacks(tick)
-        cleanupEngine()
+        cleanupEngine(clearSession = true)
+        sessionStore.markInterrupted(InterruptReason.MockAppRevoked)
         val current = MockEngineStore.current()
         if (current is MockEngineStatus.Starting) {
             MockEngineStore.onEvent(MockEngineEvent.StartFailedNotMockApp)
@@ -420,6 +485,173 @@ class MockLocationService : Service() {
             MockEngineStore.onEvent(MockEngineEvent.MockAppRevoked)
         }
         stopForegroundAndSelf()
+    }
+
+    private fun handlePermissionLoss() {
+        worker.removeCallbacks(tick)
+        cleanupEngine(clearSession = true)
+        sessionStore.markInterrupted(InterruptReason.PermissionLost)
+        MockEngineStore.onEvent(MockEngineEvent.StopRequested)
+        MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
+        stopForegroundAndSelf()
+    }
+
+    private fun handleLocationOff() {
+        worker.removeCallbacks(tick)
+        cleanupEngine(clearSession = true)
+        sessionStore.markInterrupted(InterruptReason.LocationOff)
+        MockEngineStore.onEvent(MockEngineEvent.StopRequested)
+        MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
+        stopForegroundAndSelf()
+    }
+
+    private fun handleStickyRestart(): Int {
+        val record = sessionStore.read()
+        val canStart = setupChecker.isMockLocationAppSelected() &&
+            setupChecker.snapshot(null).coarseLocationGranted &&
+            setupChecker.isDeviceLocationEnabled()
+        return when (
+            SessionRestorePolicy.onStickyRestart(
+                record = record,
+                currentBootCount = BootIdentity.bootCount(this),
+                currentElapsedRealtime = BootIdentity.elapsedRealtime(),
+                canStartLocationForeground = canStart,
+            )
+        ) {
+            StickyRestartAction.Resume -> {
+                resumeFromRecord(record)
+                START_STICKY
+            }
+            StickyRestartAction.CleanupAndStop -> {
+                val coordinate = record.coordinate
+                if (coordinate != null) {
+                    try {
+                        startInForeground(coordinate)
+                    } catch (_: Exception) {
+                        // Cleanup still runs if the foreground start is rejected.
+                    }
+                }
+                cleanupEngine(clearSession = true)
+                if (record.isLive) {
+                    sessionStore.markInterrupted(InterruptReason.ResumeFailed)
+                }
+                stopForegroundAndSelf()
+                START_NOT_STICKY
+            }
+        }
+    }
+
+    private fun resumeFromRecord(record: SessionRecord) {
+        val target = record.coordinate ?: record.routeWaypoints().firstOrNull()
+        if (target == null || !record.isLive) {
+            cleanupEngine(clearSession = true)
+            sessionStore.markInterrupted(InterruptReason.ResumeFailed)
+            stopSelf()
+            return
+        }
+        userStopRequested = false
+        sessionMode = record.mode
+        routeName = record.routeName
+        routeId = record.routeId
+        routeReverse = record.routeReverse
+        if (record.mode == SessionMode.Route || record.routeWaypoints().size >= 2) {
+            val waypoints = record.routeWaypoints()
+            if (waypoints.size >= 2) {
+                val controller = PlaybackController(
+                    waypoints,
+                    record.routeSpeedMps,
+                    record.routeLoop,
+                    record.routeReverse,
+                ).also {
+                    it.restore(
+                        distanceAlongMeters = record.routeDistanceAlongMeters,
+                        paused = record.routePaused,
+                        rate = record.routeRate,
+                        loopCount = record.routeLoopCount,
+                        playing = record.routePlaying || record.mode == SessionMode.Route,
+                    )
+                    if (record.routePaused) it.pause()
+                    playback = it
+                }
+                val snapshot = controller.snapshot()
+                lastFix = snapshot
+                PlaybackStore.attach(controller, routeName, routeId)
+                PlaybackStore.publish(routeName, routeId, snapshot)
+            }
+        }
+        if (record.mode == SessionMode.Joystick || record.joystickEnabled) {
+            joystick = JoystickController(target, record.joystickSpeedMps)
+            overlayPreferences.joystickEnabled = true
+            playback?.pause()
+        }
+        if (engine != null && MockEngineStore.current() is MockEngineStatus.Running) {
+            coordinate = target
+            persistRunning()
+            startInForeground(target)
+            return
+        }
+        beginSession(target) { started ->
+            val speed = lastFix?.speedMps ?: 0f
+            val bearing = lastFix?.bearingDegrees ?: 0f
+            started.start(target, speed, bearing)
+        }
+    }
+
+    private fun currentHealth(): SessionHealthIssue {
+        val facts = setupChecker.snapshot(null)
+        return SessionHealth.evaluate(
+            mockAppSelected = facts.mockLocationAppSelected,
+            coarseLocationGranted = facts.coarseLocationGranted,
+            deviceLocationEnabled = facts.deviceLocationEnabled,
+        )
+    }
+
+    private fun persistStarting(target: GeoCoordinate) {
+        sessionStore.markStarting(currentRecord(target, SessionState.Starting))
+    }
+
+    private fun persistRunning(fusedMockExpected: Boolean = engine?.fusedMockActive == true) {
+        val target = coordinate ?: return
+        sessionStore.markRunning(currentRecord(target, SessionState.Running, fusedMockExpected))
+    }
+
+    private fun currentRecord(
+        target: GeoCoordinate,
+        state: SessionState,
+        fusedMockExpected: Boolean = engine?.fusedMockActive == true,
+    ): SessionRecord {
+        val existing = sessionStore.read()
+        val routePoints = playbackWaypoints()
+        val fix = lastFix ?: playback?.snapshot()
+        return SessionRecord(
+            state = state,
+            mode = sessionMode,
+            coordinate = target,
+            fusedMockExpected = fusedMockExpected,
+            startedAtElapsedRealtime = existing.startedAtElapsedRealtime.takeIf { it > 0L }
+                ?: BootIdentity.elapsedRealtime(),
+            bootCount = existing.bootCount.takeIf { it >= 0 } ?: BootIdentity.bootCount(this),
+            routeId = routeId,
+            routeName = routeName,
+            routeLatitudes = routePoints.map { it.latitude },
+            routeLongitudes = routePoints.map { it.longitude },
+            routeSpeedMps = playback?.baseSpeedMps ?: existing.routeSpeedMps,
+            routeLoop = playback?.loopEnabled ?: existing.routeLoop,
+            routeReverse = routeReverse,
+            routeDistanceAlongMeters = fix?.distanceAlongMeters ?: existing.routeDistanceAlongMeters,
+            routePaused = fix?.paused ?: existing.routePaused,
+            routeRate = fix?.rate ?: existing.routeRate,
+            routeLoopCount = fix?.loopCount ?: existing.routeLoopCount,
+            routePlaying = fix?.playing ?: existing.routePlaying,
+            joystickEnabled = joystick != null,
+            joystickSpeedMps = joystick?.speedMps ?: overlayPreferences.defaultSpeedMps,
+        )
+    }
+
+    private fun playbackWaypoints(): List<io.github.vkrv.pinmover.domain.GeoCoordinate> {
+        val stored = sessionStore.read().routeWaypoints()
+        if (stored.size >= 2) return stored
+        return emptyList()
     }
 
     @SuppressLint("NewApi")
@@ -432,7 +664,7 @@ class MockLocationService : Service() {
         stopMocking()
     }
 
-    private fun cleanupEngine() {
+    private fun cleanupEngine(clearSession: Boolean = true) {
         try {
             (engine ?: MockLocationEngine(this)).stop()
         } catch (_: Exception) {
@@ -448,7 +680,9 @@ class MockLocationService : Service() {
         JoystickStore.clear()
         overlayPreferences.clearSessionUi()
         overlays?.destroy()
-        sessionStore.clear()
+        if (clearSession) {
+            sessionStore.clear()
+        }
         releaseWakeLock()
     }
 
@@ -526,6 +760,7 @@ class MockLocationService : Service() {
 
     companion object {
         const val ACTION_START = "io.github.vkrv.pinmover.action.START_MOCK"
+        const val ACTION_RESUME_SESSION = "io.github.vkrv.pinmover.action.RESUME_MOCK"
         const val ACTION_STOP = "io.github.vkrv.pinmover.action.STOP_MOCK"
         const val ACTION_START_ROUTE = "io.github.vkrv.pinmover.action.START_ROUTE"
         const val ACTION_PAUSE = "io.github.vkrv.pinmover.action.PAUSE_ROUTE"
@@ -561,10 +796,24 @@ class MockLocationService : Service() {
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
 
         fun start(context: Context, coordinate: GeoCoordinate) {
+            MockSessionStore(context).markStarting(
+                SessionRecord(
+                    state = SessionState.Starting,
+                    mode = SessionMode.Fixed,
+                    coordinate = coordinate,
+                    startedAtElapsedRealtime = BootIdentity.elapsedRealtime(),
+                    bootCount = BootIdentity.bootCount(context),
+                ),
+            )
             val intent = Intent(context, MockLocationService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_LATITUDE, coordinate.latitude)
                 .putExtra(EXTRA_LONGITUDE, coordinate.longitude)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun resumePersisted(context: Context) {
+            val intent = Intent(context, MockLocationService::class.java).setAction(ACTION_RESUME_SESSION)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -586,6 +835,23 @@ class MockLocationService : Service() {
                 .putExtra(EXTRA_SPEED_MPS, speedMps)
                 .putExtra(EXTRA_LOOP, loop)
                 .putExtra(EXTRA_REVERSE, reverse)
+            MockSessionStore(context).markStarting(
+                SessionRecord(
+                    state = SessionState.Starting,
+                    mode = SessionMode.Route,
+                    coordinate = waypoints.first(),
+                    startedAtElapsedRealtime = BootIdentity.elapsedRealtime(),
+                    bootCount = BootIdentity.bootCount(context),
+                    routeId = routeId,
+                    routeName = name,
+                    routeLatitudes = waypoints.map { it.latitude },
+                    routeLongitudes = waypoints.map { it.longitude },
+                    routeSpeedMps = speedMps,
+                    routeLoop = loop,
+                    routeReverse = reverse,
+                    routePlaying = true,
+                ),
+            )
             ContextCompat.startForegroundService(context, intent)
         }
 

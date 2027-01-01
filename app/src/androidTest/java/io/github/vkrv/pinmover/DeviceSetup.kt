@@ -9,6 +9,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
+import io.github.vkrv.pinmover.engine.MockSessionStore
 import io.github.vkrv.pinmover.map.MapPreferences
 import io.github.vkrv.pinmover.service.MockLocationService
 import io.github.vkrv.pinmover.setup.SetupPreferences
@@ -82,6 +83,7 @@ object DeviceSetup {
         grantNotificationPermission()
         SetupPreferences(context).markFlowFinished()
         MapPreferences(context).clear()
+        MockSessionStore(context).clear()
         val places = PinMoverApplication.repository(context)
         val routes = PinMoverApplication.routes(context)
         runBlocking {

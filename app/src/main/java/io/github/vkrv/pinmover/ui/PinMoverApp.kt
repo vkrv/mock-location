@@ -2,7 +2,6 @@ package io.github.vkrv.pinmover.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,11 +37,16 @@ import io.github.vkrv.pinmover.domain.HistoryPolicy
 import io.github.vkrv.pinmover.domain.SavedPlace
 import io.github.vkrv.pinmover.domain.SavedRoute
 import io.github.vkrv.pinmover.domain.SetupEvaluator
+import io.github.vkrv.pinmover.setup.StartPermissions
 import io.github.vkrv.pinmover.domain.SetupIssue
 import io.github.vkrv.pinmover.domain.SetupStep
+import io.github.vkrv.pinmover.engine.InterruptReason
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
 import io.github.vkrv.pinmover.engine.PlaybackStore
+import io.github.vkrv.pinmover.engine.SessionHealth
+import io.github.vkrv.pinmover.engine.SessionHealthIssue
+import io.github.vkrv.pinmover.engine.SessionRestorer
 import io.github.vkrv.pinmover.map.MapPreferences
 import io.github.vkrv.pinmover.overlay.OverlayPermission
 import io.github.vkrv.pinmover.overlay.OverlayPreferences
@@ -56,6 +60,7 @@ import io.github.vkrv.pinmover.ui.places.PlacesScreen
 import io.github.vkrv.pinmover.ui.routes.RouteEditorScreen
 import io.github.vkrv.pinmover.ui.routes.RoutesScreen
 import io.github.vkrv.pinmover.ui.routes.SavedRouteDraft
+import io.github.vkrv.pinmover.ui.settings.KeepRunningScreen
 import io.github.vkrv.pinmover.ui.settings.LicenseScreen
 import io.github.vkrv.pinmover.ui.settings.SettingsScreen
 import io.github.vkrv.pinmover.ui.setup.GuidedSetupScreen
@@ -86,6 +91,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     var intentFailed by rememberSaveable { mutableStateOf(false) }
     var destination by rememberSaveable { mutableStateOf(HomeDestination.Map.name) }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
+    var keepRunningOpen by rememberSaveable { mutableStateOf(false) }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var pendingStartLat by rememberSaveable { mutableStateOf<Double?>(null) }
     var pendingStartLon by rememberSaveable { mutableStateOf<Double?>(null) }
@@ -134,6 +140,33 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 refreshSetup()
+                SessionRestorer.onVisibleLaunch(context)
+                val latest = checker.snapshot(activity)
+                val running = MockEngineStore.current() is MockEngineStatus.Running ||
+                    MockEngineStore.current() is MockEngineStatus.Starting
+                if (running) {
+                    when (
+                        SessionHealth.evaluate(
+                            mockAppSelected = latest.mockLocationAppSelected,
+                            coarseLocationGranted = latest.coarseLocationGranted,
+                            deviceLocationEnabled = latest.deviceLocationEnabled,
+                        )
+                    ) {
+                        SessionHealthIssue.MockAppRevoked -> {
+                            MockLocationService.stop(context)
+                            SessionRestorer.interrupt(context, InterruptReason.MockAppRevoked)
+                        }
+                        SessionHealthIssue.LocationPermissionLost -> {
+                            MockLocationService.stop(context)
+                            SessionRestorer.interrupt(context, InterruptReason.PermissionLost)
+                        }
+                        SessionHealthIssue.DeviceLocationOff -> {
+                            MockLocationService.stop(context)
+                            SessionRestorer.interrupt(context, InterruptReason.LocationOff)
+                        }
+                        SessionHealthIssue.Healthy -> Unit
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -221,10 +254,9 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        preferences.locationPermissionRequested = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            preferences.notificationPermissionRequested = true
+    ) { result ->
+        if (result.containsKey(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            preferences.locationPermissionRequested = true
         }
         refreshSetup()
         val pending = pendingStartLat?.let { lat ->
@@ -317,23 +349,12 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         MockLocationService.startJoystick(context)
     }
 
-    fun neededPermissions(): List<String> = buildList {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    fun neededPermissions(): List<String> = StartPermissions.neededToStart(
+        locationGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED,
+    )
 
     fun requestPermissionsThenStart(coordinate: GeoCoordinate) {
         val needed = neededPermissions()
@@ -452,6 +473,8 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
             overlayRationaleOpen = false
             pendingJoystickAfterOverlay = false
         }
+        BackHandler(enabled = licensesOpen) { licensesOpen = false }
+        BackHandler(enabled = keepRunningOpen) { keepRunningOpen = false }
         if (overlayRationaleOpen) {
             OverlayRationaleScreen(
                 onAllow = {
@@ -486,12 +509,14 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                 onDestination = {
                     destination = it.name
                     licensesOpen = false
+                    keepRunningOpen = false
                     searchVisible = false
                 },
-                hideNavigation = licensesOpen || searchVisible || routeEditorOpen,
+                hideNavigation = licensesOpen || keepRunningOpen || searchVisible || routeEditorOpen,
             ) {
                 when {
                     licensesOpen -> LicenseScreen(onBack = { licensesOpen = false })
+                    keepRunningOpen -> KeepRunningScreen(onBack = { keepRunningOpen = false })
                     routeEditorOpen -> RouteEditorScreen(
                         darkTheme = darkTheme,
                         initial = editingRoute,
@@ -604,8 +629,11 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
                         onDismissImportError = { importError = null },
                     )
                     else -> SettingsScreen(
+                        evaluation = evaluation,
                         onOpenSetup = { openSetup(evaluation.firstIncompleteStep) },
                         onOpenLicenses = { licensesOpen = true },
+                        onOpenKeepRunning = { keepRunningOpen = true },
+                        onFixIssue = ::handleFix,
                         onRequestOverlay = { overlayRationaleOpen = true },
                     )
                 }
