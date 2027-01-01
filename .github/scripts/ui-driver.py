@@ -70,7 +70,9 @@ def find_node(root, tag=None, text=None):
             or tag in content_desc
         ):
             return node
-        if text and node.attrib.get("text") == text:
+        if text and (
+            node.attrib.get("text") == text or node.attrib.get("content-desc") == text
+        ):
             return node
     return None
 

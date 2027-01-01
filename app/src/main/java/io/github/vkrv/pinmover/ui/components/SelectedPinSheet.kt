@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.CoordinateFormatter
@@ -121,12 +123,6 @@ fun SelectedPinSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = statusLine(engineStatus),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(PinMoverTestTags.STATUS),
-                )
                 if (pendingMove != null) {
                     Text(
                         text = stringResource(
@@ -137,6 +133,16 @@ fun SelectedPinSheet(
                     )
                 }
             }
+            val status = statusLine(engineStatus)
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(PinMoverTestTags.STATUS)
+                    .semantics { contentDescription = status },
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

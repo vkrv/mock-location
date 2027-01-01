@@ -26,9 +26,9 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -290,7 +290,7 @@ private fun WidgetPill(
                         .clip(RoundedCornerShape(2.dp))
                         .testTag(PinMoverTestTags.WIDGET_PROGRESS),
                 )
-                IconButton(
+                FilledTonalIconButton(
                     onClick = onCollapse,
                     modifier = Modifier
                         .size(48.dp)
@@ -300,10 +300,9 @@ private fun WidgetPill(
                         imageVector = Icons.Rounded.UnfoldLess,
                         contentDescription = stringResource(R.string.widget_collapse),
                         modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                IconButton(
+                FilledTonalIconButton(
                     onClick = onClose,
                     modifier = Modifier
                         .size(48.dp)
@@ -313,7 +312,6 @@ private fun WidgetPill(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.widget_close),
                         modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

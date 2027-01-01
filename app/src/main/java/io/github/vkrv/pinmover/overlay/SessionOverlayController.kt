@@ -150,7 +150,7 @@ class SessionOverlayController(
                         widgetHost.moveTo(OverlayPosition(widgetX, widgetY, OverlayEdge.End.name))
                     },
                     onDragEnd = {
-                        val snapped = snap(widgetX, widgetY, if (live.collapsed) 48 else 320, if (live.collapsed) 48 else 140)
+                        val snapped = snap(widgetX, widgetY, if (live.collapsed) 48 else 320, if (live.collapsed) 48 else 156)
                         widgetX = snapped.x
                         widgetY = snapped.y
                         widgetHost.moveTo(snapped)
@@ -205,7 +205,7 @@ class SessionOverlayController(
                     },
                     onDragWindowEnd = {
                         val width = if (preferences.joystickCollapsed) 48 else preferences.joystickSizeDp + 48
-                        val height = if (preferences.joystickCollapsed) 48 else preferences.joystickSizeDp + 160
+                        val height = if (preferences.joystickCollapsed) 48 else preferences.joystickSizeDp + 208
                         val snapped = snap(joystickX, joystickY, width, height)
                         joystickX = snapped.x
                         joystickY = snapped.y
@@ -220,7 +220,7 @@ class SessionOverlayController(
     private fun currentWidgetPosition(collapsed: Boolean): OverlayPosition {
         val saved = preferences.widgetPosition()
         val width = if (collapsed) dp(48) else dp(320)
-        val height = if (collapsed) dp(48) else dp(140)
+        val height = if (collapsed) dp(48) else dp(156)
         return if (saved != null) {
             OverlaySnap.clamp(saved, width, height, screenWidth(), screenHeight(), dp(12))
         } else {
@@ -239,7 +239,7 @@ class SessionOverlayController(
     private fun currentJoystickPosition(collapsed: Boolean): OverlayPosition {
         val saved = preferences.joystickPosition()
         val width = if (collapsed) dp(48) else dp(preferences.joystickSizeDp + 48)
-        val height = if (collapsed) dp(48) else dp(preferences.joystickSizeDp + 160)
+        val height = if (collapsed) dp(48) else dp(preferences.joystickSizeDp + 208)
         return if (saved != null) {
             OverlaySnap.clamp(saved, width, height, screenWidth(), screenHeight(), dp(12))
         } else {

@@ -286,7 +286,10 @@ ui.wait_for(tag="pinmover_start")
 ui.tap(tag="pinmover_start")
 deadline = time.time() + 20
 while time.time() < deadline:
-    texts = " ".join(node.attrib.get("text", "") for node in ui.dump_ui().iter("node"))
+    texts = " ".join(
+        (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", ""))
+        for node in ui.dump_ui().iter("node")
+    )
     if "Mock location on" in texts or "Mocking" in texts:
         break
     time.sleep(0.4)
@@ -302,7 +305,10 @@ ui.tap(tag="pinmover_favorite")
 ui.tap(tag="pinmover_start")
 deadline = time.time() + 20
 while time.time() < deadline:
-    texts = " ".join(node.attrib.get("text", "") for node in ui.dump_ui().iter("node"))
+    texts = " ".join(
+        (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", ""))
+        for node in ui.dump_ui().iter("node")
+    )
     if "Mock location on" in texts or "Mocking" in texts:
         break
     time.sleep(0.4)
@@ -326,6 +332,10 @@ ui.tap(text="Undo")
 ui.tap(tag="pinmover_nav_settings")
 ui.wait_for(tag="pinmover_settings")
 shot("settings")
+deadline = time.time() + 12
+while time.time() < deadline and not ui.exists(tag="pinmover_settings_theme"):
+    ui.swipe_up()
+shot("settings-appearance")
 deadline = time.time() + 12
 while time.time() < deadline and not ui.exists(tag="pinmover_settings_keep_running"):
     ui.swipe_up()
@@ -697,7 +707,10 @@ ui.wait_for(tag="pinmover_start")
 ui.tap(tag="pinmover_start")
 deadline = time.time() + 20
 while time.time() < deadline:
-    texts = " ".join(node.attrib.get("text", "") for node in ui.dump_ui().iter("node"))
+    texts = " ".join(
+        (node.attrib.get("text", "") + " " + node.attrib.get("content-desc", ""))
+        for node in ui.dump_ui().iter("node")
+    )
     if "Mock location on" in texts or "Mocking" in texts:
         break
     time.sleep(0.4)
@@ -715,6 +728,10 @@ subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
 ui.tap(tag="pinmover_nav_settings")
 ui.wait_for(tag="pinmover_settings")
 shot("settings")
+deadline = time.time() + 12
+while time.time() < deadline and not ui.exists(tag="pinmover_settings_theme"):
+    ui.swipe_up()
+shot("settings-appearance")
 deadline = time.time() + 12
 while time.time() < deadline and not ui.exists(tag="pinmover_settings_keep_running"):
     ui.swipe_up()

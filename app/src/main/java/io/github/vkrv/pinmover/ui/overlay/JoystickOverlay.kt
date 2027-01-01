@@ -13,9 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -109,16 +109,14 @@ fun JoystickOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = opacity),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 4.dp,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(
-                            modifier = Modifier.pointerInput(Unit) {
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .pointerInput(Unit) {
                                 detectDragGestures(
                                     onDragEnd = onDragWindowEnd,
                                     onDragCancel = onDragWindowEnd,
@@ -128,36 +126,41 @@ fun JoystickOverlay(
                                     },
                                 )
                             },
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalIconButton(
+                            onClick = onCollapse,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(PinMoverTestTags.JOYSTICK_COLLAPSE),
                         ) {
-                            IconButton(
-                                onClick = onCollapse,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag(PinMoverTestTags.JOYSTICK_COLLAPSE),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.UnfoldLess,
-                                    contentDescription = stringResource(R.string.joystick_collapse),
-                                    modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                            IconButton(
-                                onClick = onClose,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag(PinMoverTestTags.JOYSTICK_CLOSE),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.joystick_close),
-                                    modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.UnfoldLess,
+                                contentDescription = stringResource(R.string.joystick_collapse),
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
+                        FilledTonalIconButton(
+                            onClick = onClose,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(PinMoverTestTags.JOYSTICK_CLOSE),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.joystick_close),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = opacity),
+                    shadowElevation = 8.dp,
+                ) {
+                    Box(modifier = Modifier.padding(8.dp)) {
                         JoystickPad(
                             sizeDp = padSizeDp,
                             onVector = onVector,
