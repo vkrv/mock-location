@@ -18,7 +18,7 @@ fi
 
 echo "Verifying APK signature"
 "$APKSIGNER" verify --verbose --print-certs "$APK"
-APK_FP="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/SHA-256 digest/ {print toupper($2); exit}')"
+APK_FP="$("$APKSIGNER" verify --print-certs "$APK" | awk '/certificate SHA-256 digest:/ {print toupper($NF); exit}')"
 APK_FP_COLONS="$(echo "$APK_FP" | sed 's/../&:/g;s/:$//')"
 echo "APK SHA-256: $APK_FP_COLONS"
 
@@ -30,7 +30,6 @@ if ! grep -q "jar verified" /tmp/pinmover-aab-jarsigner.txt; then
   exit 1
 fi
 
-# Extract the AAB signing cert fingerprint via keytool on the first RSA/EC block.
 AAB_FP="$(keytool -printcert -jarfile "$AAB" | awk -F': ' '/SHA256:/ {print toupper($2); exit}')"
 echo "AAB SHA-256: $AAB_FP"
 
