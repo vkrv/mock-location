@@ -24,3 +24,7 @@ npx wrangler@4 deploy --config site/wrangler.jsonc
 After deploying, check that `/`, `/privacy`, and `/terms` return 200 and an unknown path returns 404. `/demo` is a noindex Play review page and is not linked from the site navigation or sitemap. Merging to GitHub does not automatically deploy the website.
 
 When editing the privacy policy, update both `site/privacy.html` and `docs/privacy/index.html`. The older GitHub Pages copy links to the canonical policy at https://pinmover.rzr2.com/privacy.
+
+## Range support
+
+`site-worker/index.js` runs only for `/assets/fgs-demo.mp4` (see `run_worker_first` in `site/wrangler.jsonc`) and adds HTTP Range (206) responses so the demo video seeks in browsers. Every other path is served directly from Workers Assets.
