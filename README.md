@@ -53,6 +53,7 @@ CI uploads design-QA screenshots as `design-qa-api-29`, `design-qa-api-36`, and 
 - `docs/MANUAL_TEST.md` — owner real-phone checklist
 - `docs/PLAY_CONSOLE.md` — Play Console declarations and listing notes
 - `docs/privacy/index.html` — privacy policy
+- `site/` — website at https://pinmover.rzr2.com; see [docs/SITE.md](docs/SITE.md)
 - `AGENTS.md` — rules and commands for later agents
 - `.github/workflows/ci.yml` — lint, unit tests, assemble, emulator tests
 - `.github/workflows/release.yml` — signed AAB and universal APK
