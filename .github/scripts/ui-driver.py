@@ -169,6 +169,12 @@ def dismiss_location_off_warning():
 
 
 def force_stop():
+    try:
+        if exists(tag="pinmover_stop"):
+            tap(tag="pinmover_stop")
+            time.sleep(0.6)
+    except Exception:
+        pass
     subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
     time.sleep(0.4)
 

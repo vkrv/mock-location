@@ -120,6 +120,26 @@ class PlaybackControllerTest {
     }
 
     @Test
+    fun restoreKeepsDistancePauseAndRate() {
+        val controller = controller()
+        controller.restore(
+            distanceAlongMeters = 40.0,
+            paused = true,
+            rate = 2.0,
+            loopCount = 1,
+            playing = true,
+        )
+        val snapshot = controller.snapshot()
+        assertEquals(40.0, snapshot.distanceAlongMeters, 0.5)
+        assertTrue(snapshot.paused)
+        assertEquals(2.0, snapshot.rate, 0.0)
+        assertEquals(1, snapshot.loopCount)
+        val held = controller.tick(1_000L)
+        assertEquals(snapshot.coordinate.latitude, held.coordinate.latitude, 0.0)
+        assertEquals(0f, held.speedMps)
+    }
+
+    @Test
     fun distanceTimeMappingUsesBaseSpeedAndRate() {
         val controller = controller()
         controller.play()

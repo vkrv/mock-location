@@ -27,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +66,8 @@ fun JoystickOverlay(
     ) {
         if (collapsed) {
             val expandDescription = stringResource(R.string.joystick_expand)
+            val puckRing = MaterialTheme.colorScheme.primary
+            val puckFill = MaterialTheme.colorScheme.primaryContainer
             Surface(
                 onClick = onExpand,
                 modifier = Modifier
@@ -81,21 +85,18 @@ fun JoystickOverlay(
                         )
                     },
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = opacity),
+                color = puckFill.copy(alpha = opacity),
                 shadowElevation = 6.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Canvas(modifier = Modifier.size(22.dp)) {
+                    Canvas(modifier = Modifier.size(24.dp)) {
                         drawCircle(
-                            color = androidx.compose.ui.graphics.Color.Unspecified,
-                        )
-                        drawCircle(
-                            color = androidx.compose.ui.graphics.Color(0xFF0F6E6B),
+                            color = puckRing,
                             radius = size.minDimension / 2.4f,
                             style = Stroke(width = 4f),
                         )
                         drawCircle(
-                            color = androidx.compose.ui.graphics.Color(0xFF0F6E6B),
+                            color = puckRing,
                             radius = size.minDimension / 6f,
                         )
                     }
@@ -137,8 +138,10 @@ fun JoystickOverlay(
                                     .testTag(PinMoverTestTags.JOYSTICK_COLLAPSE),
                             ) {
                                 Icon(
-                                    Icons.Rounded.UnfoldLess,
+                                    imageVector = Icons.Rounded.UnfoldLess,
                                     contentDescription = stringResource(R.string.joystick_collapse),
+                                    modifier = Modifier.size(24.dp),
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             IconButton(
@@ -148,8 +151,10 @@ fun JoystickOverlay(
                                     .testTag(PinMoverTestTags.JOYSTICK_CLOSE),
                             ) {
                                 Icon(
-                                    Icons.Rounded.Close,
+                                    imageVector = Icons.Rounded.Close,
                                     contentDescription = stringResource(R.string.joystick_close),
+                                    modifier = Modifier.size(24.dp),
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -201,6 +206,7 @@ private fun JoystickPad(
     val ring = MaterialTheme.colorScheme.primary
     val knob = MaterialTheme.colorScheme.primaryContainer
     val onKnob = MaterialTheme.colorScheme.onPrimaryContainer
+    val haptics = LocalHapticFeedback.current
     var knobX by remember { mutableFloatStateOf(0f) }
     var knobY by remember { mutableFloatStateOf(0f) }
     val description = stringResource(R.string.joystick_pad)
@@ -211,10 +217,14 @@ private fun JoystickPad(
             .semantics { contentDescription = description }
             .pointerInput(sizeDp) {
                 detectDragGestures(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
                     onDragEnd = {
                         knobX = 0f
                         knobY = 0f
                         onVector(0f, 0f)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onDragCancel = {
                         knobX = 0f

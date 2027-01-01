@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +34,7 @@ fun StartStopButton(
     testTag: String,
 ) {
     val spacing = PinMoverThemeTokens.spacing
+    val haptics = LocalHapticFeedback.current
     PinMoverExpressiveMotion {
         val scheme = MaterialTheme.colorScheme
         val stopColors = StopColors.containerAndContent(
@@ -47,7 +50,10 @@ fun StartStopButton(
             ButtonDefaults.buttonColors()
         }
         Button(
-            onClick = onClick,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
             enabled = enabled && !loading,
             colors = colors,
             shape = RoundedCornerShape(percent = 50),

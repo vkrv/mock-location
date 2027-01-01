@@ -6,8 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vkrv.pinmover.debug.DebugLaunch
 import io.github.vkrv.pinmover.domain.MapEndpoints
+import io.github.vkrv.pinmover.engine.SessionRestorer
+import io.github.vkrv.pinmover.settings.AppearanceStore
+import io.github.vkrv.pinmover.settings.ThemePreference
 import io.github.vkrv.pinmover.ui.PinMoverApp
 import io.github.vkrv.pinmover.ui.theme.PinMoverTheme
 
@@ -19,11 +24,22 @@ class MainActivity : ComponentActivity() {
         applyDebugLaunchHooks()
         val nightOverride = debugNightOverride()
         setContent {
-            val darkTheme = nightOverride ?: isSystemInDarkTheme()
-            PinMoverTheme(darkTheme = darkTheme) {
+            val appearance by AppearanceStore.state.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = nightOverride ?: when (appearance.theme) {
+                ThemePreference.Light -> false
+                ThemePreference.Dark -> true
+                ThemePreference.System -> systemDark
+            }
+            PinMoverTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
                 PinMoverApp(darkTheme = darkTheme)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        SessionRestorer.onVisibleLaunch(this)
     }
 
     /**

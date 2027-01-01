@@ -12,6 +12,8 @@ import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.engine.PlaybackWidgetMapper
 import io.github.vkrv.pinmover.engine.ScanDirection
 import io.github.vkrv.pinmover.service.MockLocationService
+import io.github.vkrv.pinmover.settings.AppearancePreferences
+import io.github.vkrv.pinmover.settings.ThemePreference
 import io.github.vkrv.pinmover.ui.overlay.JoystickOverlay
 import io.github.vkrv.pinmover.ui.overlay.PlaybackWidgetOverlay
 import io.github.vkrv.pinmover.ui.theme.PinMoverTheme
@@ -115,7 +117,7 @@ class SessionOverlayController(
                 joystickActive = preferences.joystickEnabled && joystick != null,
             )
             if (!live.visible) return@show
-            PinMoverTheme(darkTheme = isDark()) {
+            PinMoverTheme(darkTheme = isDark(), dynamicColor = dynamicColor()) {
                 PlaybackWidgetOverlay(
                     state = live,
                     onRewind = { MockLocationService.rewind(context) },
@@ -176,7 +178,7 @@ class SessionOverlayController(
         joystickHost.show(position) {
             val joystick by io.github.vkrv.pinmover.engine.JoystickStore.state.collectAsState()
             val speed = joystick?.fix?.selectedSpeedMps ?: preferences.defaultSpeedMps
-            PinMoverTheme(darkTheme = isDark()) {
+            PinMoverTheme(darkTheme = isDark(), dynamicColor = dynamicColor()) {
                 JoystickOverlay(
                     collapsed = preferences.joystickCollapsed,
                     padSizeDp = preferences.joystickSizeDp,
@@ -264,9 +266,17 @@ class SessionOverlayController(
         )
 
     private fun isDark(): Boolean {
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return night == Configuration.UI_MODE_NIGHT_YES
+        return when (AppearancePreferences(context).theme) {
+            ThemePreference.Light -> false
+            ThemePreference.Dark -> true
+            ThemePreference.System -> {
+                val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                night == Configuration.UI_MODE_NIGHT_YES
+            }
+        }
     }
+
+    private fun dynamicColor(): Boolean = AppearancePreferences(context).dynamicColor
 
     private fun screenWidth(): Int = metrics().widthPixels
 

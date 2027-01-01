@@ -8,7 +8,7 @@ PinMover uses only Android's official mock location mechanisms: Developer option
 
 ## Current status
 
-Step 6 of [docs/PLAN.md](docs/PLAN.md) adds routes, GPX import, and playback. Saved routes stay on device. Playback uses the same official mock providers as a fixed pin, with speed and bearing on each fix.
+Step 8 of [docs/PLAN.md](docs/PLAN.md) adds process-death resume or restore, revoke recovery, Keep running guidance, and finished UI polish. The owner phone checklist is [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md).
 
 ## Requirements
 
@@ -33,7 +33,7 @@ adb shell appops set io.github.vkrv.pinmover android:mock_location allow
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. The separate client APK is `locationclient/build/outputs/apk/debug/locationclient-debug.apk`.
 
-CI uploads design-QA screenshots as `design-qa-api-29` and `design-qa-api-36`, plus a compact-width set `design-qa-compact-api-36`.
+CI uploads design-QA screenshots as `design-qa-api-29`, `design-qa-api-36`, and `design-qa-api-37`, plus a compact-width set `design-qa-compact-api-36`. A nightly workflow runs the 30-minute screen-off soak on API 36.
 
 ## Project layout
 
@@ -42,6 +42,7 @@ CI uploads design-QA screenshots as `design-qa-api-29` and `design-qa-api-36`, p
 - `docs/PLAN.md` — approved steps, acceptance criteria, and decisions
 - `docs/DESIGN.md` — UI and design-QA spec
 - `docs/RELIABILITY.md` — foreground, background, and restore spec
+- `docs/MANUAL_TEST.md` — owner real-phone checklist
 - `AGENTS.md` — rules and commands for later agents
 - `.github/workflows/ci.yml` — lint, unit tests, assemble, emulator tests
 

@@ -4,6 +4,7 @@
 set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
+API_MAJOR="${API_LEVEL%%.*}"
 PACKAGE="io.github.vkrv.pinmover"
 OUT_DIR="screenshots-api-${API_LEVEL}"
 DRIVER="$(dirname "$0")/ui-driver.py"
@@ -17,7 +18,7 @@ enable_location() {
 
 grant_runtime() {
   adb shell pm grant "$PACKAGE" android.permission.ACCESS_COARSE_LOCATION || true
-  if [ "$API_LEVEL" -ge 33 ]; then
+  if [ "$API_MAJOR" -ge 33 ]; then
     adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS || true
   fi
 }
@@ -195,6 +196,7 @@ out_dir, variant, driver_path, night_mode = sys.argv[1], sys.argv[2], sys.argv[3
 spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
 ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
+import subprocess
 
 def shot(name, wait=0.8):
     time.sleep(wait)
@@ -322,7 +324,19 @@ shot("places-delete-undo")
 ui.tap(text="Undo")
 
 ui.tap(tag="pinmover_nav_settings")
-ui.wait_for(tag="pinmover_licenses")
+ui.wait_for(tag="pinmover_settings")
+shot("settings")
+deadline = time.time() + 12
+while time.time() < deadline and not ui.exists(tag="pinmover_settings_keep_running"):
+    ui.swipe_up()
+ui.tap(tag="pinmover_settings_keep_running")
+ui.wait_for(tag="pinmover_keep_running")
+shot("keep-running")
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
+ui.wait_for(tag="pinmover_settings")
+deadline = time.time() + 12
+while time.time() < deadline and not ui.exists(tag="pinmover_licenses"):
+    ui.swipe_up()
 ui.tap(tag="pinmover_licenses")
 ui.wait_for(tag="pinmover_license_screen")
 shot("licenses")
@@ -475,6 +489,10 @@ while time.time() < deadline:
         time.sleep(1.5)
         break
     time.sleep(0.4)
+shot("route-editor-collapsed")
+if ui.exists(tag="pinmover_route_sheet_expand"):
+    ui.tap(tag="pinmover_route_sheet_expand")
+    time.sleep(0.6)
 shot("route-editor-revised")
 
 ui.force_stop()
@@ -513,6 +531,12 @@ while time.time() < deadline:
 else:
     raise SystemExit("Collapsed playback puck did not appear")
 shot("widget-collapsed-over-app")
+if variant == "dark":
+    shot("widget-collapsed-over-app-dark")
+    ui.tap(tag="pinmover_widget_puck")
+    time.sleep(0.6)
+    shot("widget-expanded-over-app-dark")
+    ui.tap(tag="pinmover_widget_collapse")
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-notifications"])
 time.sleep(1.0)
 shot("notification-playback-redesign")
@@ -544,6 +568,8 @@ else:
         f"overlay_dump={ui.overlay_dump_text()[:500]!r}"
     )
 shot("joystick-overlay")
+if variant == "dark":
+    shot("joystick-overlay-dark")
 
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "io.github.vkrv.pinmover/.tile.PinMoverTileService"])
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-settings"])
@@ -612,7 +638,7 @@ set_theme light
 set_font 1.0
 prepare_ready
 
-if [ "$API_LEVEL" -ge 36 ]; then
+if [ "$API_MAJOR" -ge 36 ]; then
   adb shell wm size 1080x2400
   adb shell wm density 420
   sleep 2
@@ -662,10 +688,26 @@ else:
     raise SystemExit("Engine did not reach the running state before compact screenshot")
 shot("map-running")
 ui.tap(tag="pinmover_stop")
+ui.tap(tag="pinmover_nav_routes")
+ui.wait_for(tag="pinmover_routes")
+shot("routes-empty")
+ui.tap(tag="pinmover_nav_settings")
+ui.wait_for(tag="pinmover_settings")
+shot("settings")
+ui.tap(tag="pinmover_nav_map")
+ui.wait_for(tag="pinmover_search")
+shot("map-idle-after-settings")
 PY
+  adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:io.github.vkrv.pinmover
+  sleep 1
+  adb exec-out screencap -p > "$COMPACT_DIR/launcher-icon-compact.png"
   adb shell wm size reset || true
   adb shell wm density reset || true
 fi
+
+adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:"$PACKAGE"
+sleep 1
+adb exec-out screencap -p > "$OUT_DIR/launcher-icon-light.png"
 
 cp "$OUT_DIR/map-running-light.png" "screenshot-api-${API_LEVEL}.png"
 echo "Wrote design-QA screenshots in $OUT_DIR"

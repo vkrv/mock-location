@@ -1,6 +1,8 @@
 package io.github.vkrv.pinmover.ui.routes
 
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,17 +11,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -44,23 +49,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.R
 import io.github.vkrv.pinmover.domain.GeoCoordinate
 import io.github.vkrv.pinmover.domain.RouteSpeed
 import io.github.vkrv.pinmover.domain.RouteSpeedPreset
 import io.github.vkrv.pinmover.domain.SavedRoute
+import io.github.vkrv.pinmover.domain.SpeedFormatter
+import io.github.vkrv.pinmover.settings.AppearancePreferences
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.components.CoordinateEntrySheet
 import io.github.vkrv.pinmover.ui.components.StartStopButton
 import io.github.vkrv.pinmover.ui.map.PinMap
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,6 +85,7 @@ fun RouteEditorScreen(
 ) {
     val spacing = PinMoverThemeTokens.spacing
     val context = LocalContext.current
+    val appearance = remember { AppearancePreferences(context) }
     val reducedMotion = remember {
         Settings.Global.getFloat(
             context.contentResolver,
@@ -95,10 +106,15 @@ fun RouteEditorScreen(
     var tilesFailed by rememberSaveable { mutableStateOf(false) }
     var tilesReady by rememberSaveable { mutableStateOf(false) }
     var coordinateOpen by rememberSaveable { mutableStateOf(false) }
+    var sheetExpanded by rememberSaveable { mutableStateOf(false) }
     val camera = waypoints.firstOrNull() ?: GeoCoordinate(48.8584, 2.2945)
     val fontScale = LocalDensity.current.fontScale
-    val sheetFraction = if (fontScale >= 1.5f) 0.80f else 0.58f
-    val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * sheetFraction).dp
+    val density = LocalDensity.current
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val collapsedHeight = if (fontScale >= 1.5f) 320.dp else 248.dp
+    val expandedMax = (screenHeight * if (fontScale >= 1.5f) 0.56f else 0.48f).dp
+    val sheetMaxHeight = if (sheetExpanded) expandedMax else collapsedHeight
+    val attributionMarginPx = with(density) { (sheetMaxHeight + 24.dp).roundToPx() }
 
     LaunchedEffect(Unit) {
         delay(30_000)
@@ -168,6 +184,7 @@ fun RouteEditorScreen(
                         waypoints[index] = coordinate
                     }
                 },
+                attributionBottomMarginPx = attributionMarginPx,
             )
             if (tilesReady) {
                 Box(
@@ -204,7 +221,19 @@ fun RouteEditorScreen(
                 },
                 modifier = Modifier.statusBarsPadding(),
             )
-            Box(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.map_attribution),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = spacing.md, bottom = spacing.xs)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+                        .padding(horizontal = spacing.xs, vertical = spacing.xxs)
+                        .testTag(PinMoverTestTags.ATTRIBUTION),
+                )
+            }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -217,9 +246,63 @@ fun RouteEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = sheetMaxHeight)
-                        .padding(spacing.md),
+                        .padding(horizontal = spacing.md, vertical = spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
+                    val handleDescription = stringResource(R.string.route_sheet_handle)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = spacing.minTouch)
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures { _, dragAmount ->
+                                    if (dragAmount < -12f) sheetExpanded = true
+                                    if (dragAmount > 12f) sheetExpanded = false
+                                }
+                            }
+                            .testTag(PinMoverTestTags.ROUTE_SHEET_HANDLE)
+                            .semantics { contentDescription = handleDescription },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(36.dp)
+                                    .height(4.dp)
+                                    .background(
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        RoundedCornerShape(2.dp),
+                                    ),
+                            )
+                        }
+                        IconButton(
+                            onClick = { sheetExpanded = !sheetExpanded },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(PinMoverTestTags.ROUTE_SHEET_EXPAND),
+                        ) {
+                            Icon(
+                                imageVector = if (sheetExpanded) {
+                                    Icons.Rounded.ExpandMore
+                                } else {
+                                    Icons.Rounded.ExpandLess
+                                },
+                                contentDescription = stringResource(
+                                    if (sheetExpanded) {
+                                        R.string.route_editor_collapse
+                                    } else {
+                                        R.string.route_editor_expand
+                                    },
+                                ),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -245,69 +328,74 @@ fun RouteEditorScreen(
                         ) {
                             Text(stringResource(R.string.route_add_coordinates))
                         }
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        if (sheetExpanded) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ) {
-                                Text(
-                                    text = stringResource(R.string.route_speed_heading),
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                Column(
+                                    modifier = Modifier.padding(spacing.sm),
                                     verticalArrangement = Arrangement.spacedBy(spacing.xs),
                                 ) {
-                                    SpeedChip(
-                                        label = stringResource(R.string.route_speed_walk),
-                                        selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Walk,
-                                        tag = PinMoverTestTags.ROUTE_SPEED_WALK,
-                                        onClick = { speed = RouteSpeed.WALK_MPS },
+                                    Text(
+                                        text = stringResource(R.string.route_speed_heading),
+                                        style = MaterialTheme.typography.titleSmall,
                                     )
-                                    SpeedChip(
-                                        label = stringResource(R.string.route_speed_cycle),
-                                        selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Cycle,
-                                        tag = PinMoverTestTags.ROUTE_SPEED_CYCLE,
-                                        onClick = { speed = RouteSpeed.CYCLE_MPS },
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                    ) {
+                                        SpeedChip(
+                                            label = stringResource(R.string.route_speed_walk),
+                                            selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Walk,
+                                            tag = PinMoverTestTags.ROUTE_SPEED_WALK,
+                                            onClick = { speed = RouteSpeed.WALK_MPS },
+                                        )
+                                        SpeedChip(
+                                            label = stringResource(R.string.route_speed_cycle),
+                                            selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Cycle,
+                                            tag = PinMoverTestTags.ROUTE_SPEED_CYCLE,
+                                            onClick = { speed = RouteSpeed.CYCLE_MPS },
+                                        )
+                                        SpeedChip(
+                                            label = stringResource(R.string.route_speed_drive),
+                                            selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Drive,
+                                            tag = PinMoverTestTags.ROUTE_SPEED_DRIVE,
+                                            onClick = { speed = RouteSpeed.DRIVE_MPS },
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(
+                                            R.string.route_speed_custom,
+                                            SpeedFormatter.format(speed, appearance.units),
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
                                     )
-                                    SpeedChip(
-                                        label = stringResource(R.string.route_speed_drive),
-                                        selected = RouteSpeed.presetOf(speed) == RouteSpeedPreset.Drive,
-                                        tag = PinMoverTestTags.ROUTE_SPEED_DRIVE,
-                                        onClick = { speed = RouteSpeed.DRIVE_MPS },
+                                    Slider(
+                                        value = speed.toFloat(),
+                                        onValueChange = { speed = RouteSpeed.clamp(it.toDouble()) },
+                                        valueRange = RouteSpeed.MIN_MPS.toFloat()..RouteSpeed.MAX_MPS.toFloat(),
                                     )
                                 }
-                                Text(
-                                    text = stringResource(R.string.route_speed_custom, speed),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Slider(
-                                    value = speed.toFloat(),
-                                    onValueChange = { speed = RouteSpeed.clamp(it.toDouble()) },
-                                    valueRange = RouteSpeed.MIN_MPS.toFloat()..RouteSpeed.MAX_MPS.toFloat(),
-                                )
                             }
-                        }
-                        ToggleRow(
-                            label = stringResource(R.string.route_loop),
-                            body = stringResource(R.string.route_loop_body),
-                            checked = loop,
-                            onCheckedChange = { loop = it },
-                            testTag = PinMoverTestTags.ROUTE_LOOP,
-                        )
-                        ToggleRow(
-                            label = stringResource(R.string.route_reverse),
-                            body = stringResource(R.string.route_reverse_body),
-                            checked = reverse,
-                            onCheckedChange = { reverse = it },
-                            testTag = PinMoverTestTags.ROUTE_REVERSE,
-                        )
-                        TextButton(onClick = onImportGpx) {
-                            Text(stringResource(R.string.routes_import_gpx))
+                            ToggleRow(
+                                label = stringResource(R.string.route_loop),
+                                body = stringResource(R.string.route_loop_body),
+                                checked = loop,
+                                onCheckedChange = { loop = it },
+                                testTag = PinMoverTestTags.ROUTE_LOOP,
+                            )
+                            ToggleRow(
+                                label = stringResource(R.string.route_reverse),
+                                body = stringResource(R.string.route_reverse_body),
+                                checked = reverse,
+                                onCheckedChange = { reverse = it },
+                                testTag = PinMoverTestTags.ROUTE_REVERSE,
+                            )
+                            TextButton(onClick = onImportGpx) {
+                                Text(stringResource(R.string.routes_import_gpx))
+                            }
                         }
                     }
                     StartStopButton(

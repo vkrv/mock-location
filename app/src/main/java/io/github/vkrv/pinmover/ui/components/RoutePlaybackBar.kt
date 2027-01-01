@@ -44,10 +44,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vkrv.pinmover.R
+import io.github.vkrv.pinmover.domain.SpeedFormatter
 import io.github.vkrv.pinmover.engine.PlaybackSessionState
 import io.github.vkrv.pinmover.engine.ScanDirection
+import io.github.vkrv.pinmover.settings.AppearancePreferences
 import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
+import androidx.compose.ui.platform.LocalContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -64,6 +67,7 @@ fun RoutePlaybackBar(
     modifier: Modifier = Modifier,
 ) {
     val spacing = PinMoverThemeTokens.spacing
+    val units = AppearancePreferences(LocalContext.current).units
     val fix = session.fix
     val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).dp
     Surface(
@@ -104,7 +108,7 @@ fun RoutePlaybackBar(
                         fix.waypointIndex,
                         fix.waypointCount,
                         formatDistance(fix.distanceRemainingMeters),
-                        formatSpeed(fix.speedMps.toDouble()),
+                        SpeedFormatter.format(fix.speedMps.toDouble(), units),
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -250,8 +254,6 @@ private fun formatDistance(meters: Double): String =
     } else {
         "${meters.roundToInt()} m"
     }
-
-private fun formatSpeed(mps: Double): String = String.format("%.1f m/s", mps)
 
 private fun formatRate(rate: Double): String =
     if (rate == rate.toInt().toDouble()) "${rate.toInt()}x" else "${rate}x"

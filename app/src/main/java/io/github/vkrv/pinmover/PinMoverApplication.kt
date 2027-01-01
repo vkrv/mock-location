@@ -8,15 +8,16 @@ import io.github.vkrv.pinmover.data.RoutesDatabase
 import io.github.vkrv.pinmover.data.RoutesRepository
 import io.github.vkrv.pinmover.engine.MockEngineStatus
 import io.github.vkrv.pinmover.engine.MockEngineStore
-import io.github.vkrv.pinmover.engine.MockLocationEngine
-import io.github.vkrv.pinmover.engine.MockSessionStore
+import io.github.vkrv.pinmover.engine.SessionRestorer
 import io.github.vkrv.pinmover.map.MapHttp
 import io.github.vkrv.pinmover.overlay.OverlayDump
+import io.github.vkrv.pinmover.settings.AppearanceStore
 
 /**
- * On a cold start that is not already running a session, clear leftover test
- * providers and fused mock mode so the real location returns. The user must
- * start mocking again; step 8 owns restore-after-death UX.
+ * On process start, read the persisted session. Idle launches still clear
+ * leftover test providers. A live session waits for a visible activity or a
+ * sticky service restart so mocking can resume, or so cleanup can restore
+ * the real location if resume is not legal.
  */
 class PinMoverApplication : Application() {
     lateinit var placesRepository: PlacesRepository
@@ -53,22 +54,14 @@ class PinMoverApplication : Application() {
         MapHttp.install(this)
         bindPlacesDatabase()
         bindRoutesDatabase()
-        val session = MockSessionStore(this)
+        AppearanceStore.bind(this)
         if (MockEngineStore.current() is MockEngineStatus.Running ||
             MockEngineStore.current() is MockEngineStatus.Starting
         ) {
             return
         }
-        try {
-            MockLocationEngine(this).stop()
-            if (session.wasActive()) {
-                Log.i(TAG, "Cleared leftover mock providers after process death")
-            }
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not clear leftover mock providers", error)
-        } finally {
-            session.clear()
-        }
+        SessionRestorer.onProcessStart(this)
+        Log.i(TAG, "Session restore policy applied on process start")
     }
 
     companion object {

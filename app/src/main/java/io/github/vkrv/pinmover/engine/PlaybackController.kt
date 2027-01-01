@@ -54,6 +54,28 @@ class PlaybackController(
         lastTickElapsedMs = null
     }
 
+    fun restore(
+        distanceAlongMeters: Double,
+        paused: Boolean,
+        rate: Double,
+        loopCount: Int,
+        playing: Boolean,
+    ) {
+        this.distanceAlongMeters = if (totalDistanceMeters <= 0.0) {
+            0.0
+        } else if (loopEnabled) {
+            distanceAlongMeters.coerceAtLeast(0.0) % totalDistanceMeters
+        } else {
+            distanceAlongMeters.coerceIn(0.0, totalDistanceMeters)
+        }
+        this.paused = paused
+        this.rate = if (rate in ALLOWED_RATES) rate else 1.0
+        this.loopCount = loopCount.coerceAtLeast(0)
+        this.playing = playing || paused
+        scanDirection = null
+        lastTickElapsedMs = null
+    }
+
     fun pause() {
         if (!playing) return
         paused = true

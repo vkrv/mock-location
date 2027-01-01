@@ -297,9 +297,10 @@ private fun WidgetPill(
                         .testTag(PinMoverTestTags.WIDGET_COLLAPSE),
                 ) {
                     Icon(
-                        Icons.Rounded.UnfoldLess,
+                        imageVector = Icons.Rounded.UnfoldLess,
                         contentDescription = stringResource(R.string.widget_collapse),
                         modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 IconButton(
@@ -309,9 +310,10 @@ private fun WidgetPill(
                         .testTag(PinMoverTestTags.WIDGET_CLOSE),
                 ) {
                     Icon(
-                        Icons.Rounded.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.widget_close),
                         modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
