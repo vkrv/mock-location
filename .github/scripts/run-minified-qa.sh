@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run key instrumented proofs against the minified, debug-signed qa variant.
-# R8 / resource shrinking stay on so release keep-rule breakage fails here.
+# qa is non-debuggable so R8 optimizations stay on.
 set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
@@ -38,14 +38,16 @@ adb shell settings put system font_scale 1.0 || true
 adb shell cmd uimode night no || true
 enable_location
 
-./gradlew --no-daemon :app:assembleQa :app:assembleQaAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest
+./gradlew --no-daemon :app:assembleQa :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest
+test -f app/build/outputs/mapping/qa/mapping.txt
 adb install -r -t app/build/outputs/apk/qa/app-qa.apk
 grant_runtime_permissions
 select_mock_app
 adb shell appops set "$PINMOVER" SYSTEM_ALERT_WINDOW allow || true
 
-./gradlew --no-daemon :app:connectedQaAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=io.github.vkrv.pinmover.MainActivityTest,io.github.vkrv.pinmover.SetupChecksTest
+./gradlew --no-daemon :locationclient:installDebug :locationclient:installDebugAndroidTest
+./gradlew --no-daemon :locationclient:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=io.github.vkrv.pinmover.locationclient.MinifiedLaunchSetupTest
 
 adb install -r -t app/build/outputs/apk/qa/app-qa.apk
 ./gradlew --no-daemon :locationclient:installDebug :locationclient:installDebugAndroidTest

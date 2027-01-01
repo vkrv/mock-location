@@ -70,8 +70,10 @@ android {
             }
         }
         create("qa") {
+            // Debuggable builds disable R8 optimizations, so qa stays
+            // non-debuggable and minified. Debug hooks remain on for tests.
             initWith(getByName("release"))
-            isDebuggable = true
+            isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "ENABLE_DEBUG_HOOKS", "true")
@@ -138,7 +140,6 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
-    add("qaImplementation", libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

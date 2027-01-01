@@ -42,7 +42,7 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
 
       - name: Lint, unit tests, and assemble
-        run: ./gradlew --no-daemon lintDebug lintRelease testDebugUnitTest assembleDebug assembleRelease bundleRelease assembleQa assembleDebugAndroidTest assembleQaAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest :setupcheck:assembleDebug :setupcheck:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon lintDebug lintRelease testDebugUnitTest assembleDebug assembleRelease bundleRelease assembleQa assembleDebugAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest :setupcheck:assembleDebug :setupcheck:assembleDebugAndroidTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
