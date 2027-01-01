@@ -5,7 +5,7 @@ set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
 SCREENSHOT="screenshot-api-${API_LEVEL}.png"
-PACKAGE="io.github.vkrv.pinmover"
+PACKAGE="com.rzr2.pinmover"
 ACTIVITY="${PACKAGE}/.MainActivity"
 
 ./gradlew --no-daemon :app:installDebug

@@ -12,14 +12,14 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 - No ads, analytics, or tracking.
 - `targetSdk` 36 (Google Play minimum since 31 August 2026).
 - Minimal permissions.
-- Permanent Play identity: applicationId `io.github.vkrv.pinmover`.
+- Permanent Play identity: applicationId `com.rzr2.pinmover`.
 
 ## Decisions
 
 | Topic | Decision | Why |
 | --- | --- | --- |
 | App name | PinMover | Chosen launcher label and in-app name. |
-| applicationId / namespace | `io.github.vkrv.pinmover` | Unique under `io.github.vkrv`; permanent on Play. |
+| applicationId / namespace | `com.rzr2.pinmover` | Owner domain `rzr2.com`. The app is not published yet, so the Play identity can still change. Permanent on Play after the first upload. |
 | Gradle project name | PinMover | Matches the product name. |
 | minSdk | 26 | Adaptive icons, notification channels for the later foreground service, and a still-wide device base. |
 | compileSdk / targetSdk | compileSdk 37.2, targetSdk 36 | Play requires targetSdk 36. Current Compose and AndroidX libraries require compiling against API 37.1 or later, so compileSdk is 37.2. |
@@ -38,7 +38,7 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 2 wake lock | `WAKE_LOCK`, partial, tagged `pinmover:mock-session`, 10-minute timeout renewed from the tick loop, held only while the mock foreground service is starting or running | The owner required screen-off and Doze proof on this PR, so the reliability wake-lock policy lands with the engine. The lock is released on stop, failure, revoke, or service destroy. |
 | Step 2 restore on stop | Stop the tick loop, call `setMockMode(false)` whenever Play services is present, remove test providers, release the wake lock, and clear the session record | Real GPS/network/fused return. Cleanup is idempotent and also runs from `onDestroy` and from the next cold start. |
 | Step 2 process death | Superseded in step 8. A live persisted session may resume through a sticky service restart or a visible launch. If resume is not legal, cleanup restores the real location and the UI says the session stopped. | Step 2 used `START_NOT_STICKY` and always cleaned up. Step 8 keeps the no-stuck-mock rule and adds resume when the user-started session is still recorded. |
-| Step 2 client proof | Separate `:locationclient` APK, applicationId `io.github.vkrv.pinmover.locationclient` | Instrumented tests in PinMover share PinMover's UID, so a second package is required to prove another app reads the mock. |
+| Step 2 client proof | Separate `:locationclient` APK, applicationId `com.rzr2.pinmover.locationclient` | Instrumented tests in PinMover share PinMover's UID, so a second package is required to prove another app reads the mock. |
 | allowBackup | `false`, with `dataExtractionRules` and `fullBackupContent` excluding every domain | Places, routes, last pin, and the mock session stay on device. Backup is not a v1 feature. Excluding the session record also stops a restored backup from looking like a live mock on another phone. |
 | Design system | Material 3 Expressive, brand teal/sand/copper fallback, dynamic color on API 31+ | [DESIGN.md](DESIGN.md). The step 1 palette stays the brand fallback. Step 3 fills the missing color roles, type, shapes, and spacing tokens in `PinMoverTheme`. |
 | Step 3 setup gate | Guided setup is shown until blocking checks pass or the user taps Not now. Blocking checks: Developer options, mock-location app, coarse location, device location. Notification denial is a warning. | Matches [DESIGN.md](DESIGN.md) section 4.1. Completed checks stay checked and re-run on resume. |
@@ -84,7 +84,7 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 3 dark capture hook | Debug builds accept `pinmover_night_mode=yes/no` on launch | The API 29 Google APIs emulator reports `Night mode: no` after `cmd uimode night yes`, so CI forces the Compose theme for dark screenshots and checks pixel luminance. Release builds ignore the extra. |
 | Step 3 location-off dialog | Instrumented tests dismiss Play services `LocationOffWarningActivity` | API 36 shows that dialog when PinMover opens with device location off, which otherwise hides the blocked-home banner. |
 | Step 3 Stop contrast | Light brand Stop uses `#9A4E28` with sand text when secondary/onSecondary is below 4.5:1 | DESIGN.md lists copper `#C46B3A` with sand `#F4F1EA`, which measures 3.38:1. Dark brand and dynamic color already meet 4.5:1, so they keep the theme secondary. |
-| Step 3 revoke tests | Separate `:setupcheck` APK, applicationId `io.github.vkrv.pinmover.setupcheck` | Revoking PinMover runtime permissions kills PinMover's process, so those checks cannot run inside the app's own instrumented tests. |
+| Step 3 revoke tests | Separate `:setupcheck` APK, applicationId `com.rzr2.pinmover.setupcheck` | Revoking PinMover runtime permissions kills PinMover's process, so those checks cannot run inside the app's own instrumented tests. |
 | Navigation | Map home plus Places, Routes, and Settings | Guided setup is a gate, not a tab. |
 | Map provider | MapLibre Native with OpenFreeMap styles, no API key | Commercial use allowed, attribution required, no billing account. Google Maps SDK needs a key and a billing account. OSM public raster tiles are a poor default for a published app. |
 | Place search | Photon typeahead, plus local coordinate parsing | Nominatim public API forbids autocomplete. Photon needs no key and allows fair use. |
@@ -99,6 +99,17 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 8 soak | Every PR runs a 3-minute screen-off soak on API 29 and API 36. A nightly cron runs a 30-minute screen-off soak on API 36. | RELIABILITY.md 17.1. |
 | Maven repositories | Google Maven, Google's Maven Central mirror, then Maven Central | The Google mirror avoids Maven Central 429s seen while bootstrapping this environment. |
 | Cloud agent SDK | `.cursor/install-android-sdk.sh` | Linux x86_64 only. Later Linux agents get platform 37.2, build-tools 36.0.0, and platform-tools. macOS and Windows should use Android Studio. Nested virtualization is left unset until emulator work on Cloud Agents is requested. |
+| Step 9 version | `versionName` 1.0.0, `versionCode` 100 | First Play upload identity. |
+| Step 9 shrinking | Release enables R8 minify and resource shrinking. Keep rules cover MapLibre, Room, Compose, Play services location, and OkHttp. kotlinx serialization is unused. | Play upload size and unused-code removal. CI runs key proofs against a minified `qa` variant signed with the debug key. |
+| Step 9 signing | Release reads `PINMOVER_UPLOAD_KEYSTORE_B64`, `PINMOVER_UPLOAD_STORE_PASSWORD`, `PINMOVER_UPLOAD_KEY_PASSWORD`, and `PINMOVER_UPLOAD_KEY_ALIAS`. Missing secrets fall back to the debug keystore so local and PR builds still assemble. | Upload key stays in GitHub Actions secrets. The expected SHA-256 fingerprint is recorded in [PLAY_CONSOLE.md](PLAY_CONSOLE.md). |
+| Step 9 debug hooks | Launch extras, map/search URL overrides, and overlay dumps run only when `BuildConfig.ENABLE_DEBUG_HOOKS` is true. Debug and qa enable the flag. Release leaves it false. | Shipping builds ignore test hooks. |
+| Step 9 privacy policy | `docs/privacy/index.html`, served from GitHub Pages `/docs` on `main` at `https://vkrv.github.io/mock-location/privacy/`. Settings > Privacy opens that URL. | Matches actual handling: no collection, local places and routes, OpenFreeMap and Photon requests only. |
+| Step 9 target audience | Recommend 18+ and do not target children. | Developer options tool; mock location can change what other apps see. 13+ remains an owner option. |
+| Step 9 CI assemble timeout | The lint/unit/assemble job allows 45 minutes and Gradle `--max-workers=2`. | The job now builds debug, release, and qa plus release lint. One run sat on `mergeExtDexDebugAndroidTest` until the old 30-minute limit. |
+| Step 9 setupcheck Start after Stop | After notifications are denied, setupcheck accepts Start from the hierarchy dump if UiAutomator misses the Compose tag. | Main CI after step 8 failed `notificationPermissionDeniedStillStartsAndStopsFromTheApp` on API 36 and API 37 even though the dump still contained `pinmover_start`. |
+| Step 9 Stop sheet refresh | The map home collects engine status with `collectAsState`. Separate-client and setupcheck Stop waits accept Start from the dump and relaunch PinMover if the API 37 tree stays on the running sheet. Extra `requestLayout` calls after every status change are omitted. | API 37 Stop restored the real location while the dump still showed `pinmover_stop`. Repeated layout requests then kept API 29 `MapHomeTest` from reaching Compose idle until the job timeout. |
+| Step 9 notification action click | Overlay client tests click the shade action node, then retry if the tap opened PinMover. Pause waits until a mock fix reports near-zero speed. | Minified QA on API 36 found Pause, then a coordinate tap launched MainActivity and playback kept feeding 13 m/s. |
+| Step 9 applicationId | applicationId, namespace, and Kotlin packages are `com.rzr2.pinmover`. Companion test APKs are `com.rzr2.pinmover.locationclient` and `com.rzr2.pinmover.setupcheck`. | Owner decision before the first Play upload. The owner's domain is `rzr2.com`. |
 
 Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
 
@@ -143,7 +154,7 @@ Capture Map idle, Map running when mocking exists, setup or blocked state when t
 Acceptance criteria:
 
 - Gradle project with wrapper and version catalog.
-- Application id `io.github.vkrv.pinmover`, launcher label PinMover.
+- Application id `com.rzr2.pinmover`, launcher label PinMover.
 - Material 3 first screen with theme.
 - Coordinate parsing/validation with unit tests.
 - Instrumented UI test that launches the app and checks the first screen.
@@ -319,8 +330,8 @@ Verification:
 ## Owner decisions still open
 
 - Extra UI languages after English.
-- Support email and privacy-policy URL.
+- Support email. Privacy policy URL is `https://vkrv.github.io/mock-location/privacy/`.
 - Whether a later release may add Google Maps behind a billing key. v1 uses MapLibre and OpenFreeMap.
 - Whether to self-host map tiles or Photon if public fair use becomes unreliable.
-- Play target audience and content rating. Do not target children.
+- Play content rating confirmation after the questionnaire. Target audience recommendation is 18+. Do not target children.
 - Direct battery-optimization exemption, only if reliability tests show the core session cannot survive Doze without it.

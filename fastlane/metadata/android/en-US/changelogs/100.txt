@@ -1,0 +1,7 @@
+First public release of PinMover 1.0.0.
+
+• Official mock location with guided setup
+• Map, search, coordinates, saved places, and routes
+• GPX import, joystick, playback widget, notification, and tile controls
+• Stop restores the real location
+• Ad-free, with places and routes stored on this device

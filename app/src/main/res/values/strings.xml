@@ -209,7 +209,8 @@
     <string name="settings_setup">Setup</string>
     <string name="settings_setup_body">Review Developer options, mock-app selection, and location checks.</string>
     <string name="settings_privacy">Privacy</string>
-    <string name="settings_privacy_body">Places and routes stay on this device. PinMover has no ads and no analytics.</string>
+    <string name="settings_privacy_body">Places and routes stay on this device. PinMover has no ads and no analytics. Tap to open the privacy policy.</string>
+    <string name="settings_privacy_url">https://vkrv.github.io/mock-location/privacy/</string>
     <string name="settings_licenses">Licenses</string>
     <string name="settings_licenses_body">Map, search, and open-source notices.</string>
     <string name="settings_about">About</string>

@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <queries>
-        <package android:name="io.github.vkrv.pinmover" />
+        <package android:name="com.rzr2.pinmover" />
     </queries>
 
     <application

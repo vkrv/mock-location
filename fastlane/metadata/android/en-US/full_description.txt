@@ -1,0 +1,23 @@
+PinMover is an ad-free location testing and privacy tool for Android. It sets a mock location with Android’s official mock location setting. There is no root, no hidden mock flag, and no hook into other apps.
+
+Use it to test how your own app behaves at a chosen coordinate, along a route, or while moving with a joystick. Other apps can see that the location is mocked. PinMover does not bypass Play Integrity, anti-cheat, or game location checks, and it is not for cheating in games.
+
+What you can do
+• Guided setup for Developer options, mock-app selection, location permission, and device location
+• Map home with OpenStreetMap tiles, place search, or typed coordinates
+• Start a fixed pin, then Stop and restore the real location
+• Save favorites and history on this phone only
+• Draw a route or import GPX, then play, pause, rewind, and fast-forward
+• Optional floating joystick and route playback widget over other apps
+• Ongoing notification and Quick Settings tile for Stop
+
+Honest limits
+• You must enable Developer options and select PinMover as the mock location app
+• The mock flag stays visible to apps that check it
+• Some apps ignore mock locations or refuse to run
+• PinMover does not promise that a third-party app will accept the coordinate
+
+Privacy
+No account, no ads, no analytics, and no tracking. Places and routes stay on this device. Map tiles come from OpenFreeMap. Place search uses Photon. PinMover does not upload your real location.
+
+Stop before uninstalling so the real location returns.

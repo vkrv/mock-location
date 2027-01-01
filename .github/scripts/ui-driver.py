@@ -13,8 +13,8 @@ def adb(*args):
 
 def overlay_dump_text():
     commands = [
-        ["adb", "shell", "cat", "/sdcard/Android/data/io.github.vkrv.pinmover/files/overlay-ui.xml"],
-        ["adb", "shell", "run-as", "io.github.vkrv.pinmover", "cat", "files/overlay-ui.xml"],
+        ["adb", "shell", "cat", "/sdcard/Android/data/com.rzr2.pinmover/files/overlay-ui.xml"],
+        ["adb", "shell", "run-as", "com.rzr2.pinmover", "cat", "files/overlay-ui.xml"],
     ]
     for command in commands:
         try:
@@ -139,7 +139,7 @@ def screenshot(path):
 def launch(night_mode=None, extras=None):
     command = [
         "adb", "shell", "am", "start", "-W", "-n",
-        "io.github.vkrv.pinmover/.MainActivity",
+        "com.rzr2.pinmover/.MainActivity",
     ]
     if night_mode in ("yes", "no"):
         command.extend(["--es", "pinmover_night_mode", night_mode])
@@ -200,7 +200,7 @@ def force_stop():
     # Step 8 resumes a live persisted session on the next launch. Design-QA
     # must Stop first so later idle screenshots are not a resumed mock.
     stop_session_if_running()
-    subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
+    subprocess.check_call(["adb", "shell", "am", "force-stop", "com.rzr2.pinmover"])
     time.sleep(0.4)
 
 

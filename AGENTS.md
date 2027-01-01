@@ -1,6 +1,6 @@
 # Agent notes for PinMover
 
-The GitHub repository is `mock-location`. The app name is PinMover. applicationId and namespace are `io.github.vkrv.pinmover`.
+The GitHub repository is `mock-location`. The app name is PinMover. applicationId and namespace are `com.rzr2.pinmover`.
 
 ## Product rules
 
@@ -23,9 +23,12 @@ bash .cursor/install-android-sdk.sh
 # Lint, JVM unit tests, debug APK
 ./gradlew lintDebug testDebugUnitTest assembleDebug
 
+# Release shrinking (debug-signed when upload secrets are absent)
+./gradlew lintRelease assembleRelease bundleRelease assembleQa
+
 # Instrumented tests (emulator or device required)
-adb shell appops set io.github.vkrv.pinmover android:mock_location allow
-adb shell appops set io.github.vkrv.pinmover SYSTEM_ALERT_WINDOW allow
+adb shell appops set com.rzr2.pinmover android:mock_location allow
+adb shell appops set com.rzr2.pinmover SYSTEM_ALERT_WINDOW allow
 ./gradlew :app:connectedDebugAndroidTest
 ./gradlew :app:installDebug :setupcheck:installDebug :setupcheck:connectedDebugAndroidTest
 ./gradlew :app:installDebug :locationclient:installDebug :locationclient:connectedDebugAndroidTest
@@ -37,17 +40,20 @@ adb shell appops set io.github.vkrv.pinmover SYSTEM_ALERT_WINDOW allow
 
 GitHub Actions runs on every pull request and on pushes to `main`:
 
-1. `lintDebug`, `testDebugUnitTest`, `assembleDebug`
+1. `lintDebug`, `lintRelease`, `testDebugUnitTest`, `assembleDebug`, `assembleRelease`, `bundleRelease`
 2. Instrumented tests on Google APIs emulators, API 29 and API 36, including the separate `:locationclient` mock-location proof and the step 8 reliability checks
 3. Instrumented tests on the API 37.0 Google APIs emulator
-4. Nightly 30-minute screen-off soak on API 36 (`.github/workflows/nightly-soak.yml`)
+4. Minified `qa` proofs on API 36 for launch/setup, mock client, route playback, and overlay/notification controls
+5. Play listing screenshots and the location foreground-service demo video on API 36
+6. Nightly 30-minute screen-off soak on API 36 (`.github/workflows/nightly-soak.yml`)
+7. Signed release workflow (`.github/workflows/release.yml`) on tags and `workflow_dispatch`
 
 Artifacts: debug APK, location-client APK, unit/lint reports, instrumented reports, emulator screenshots of the running map session, and design-QA captures of setup, map, search, coordinates, Places, Routes, playback, overlays, Settings, Keep running, licenses, and tile-failure fallback in light, dark, and font scale 2.0, plus a compact-width API 36 set.
 
 ## Testing notes
 
-- Domain logic lives under `io.github.vkrv.pinmover.domain` and `io.github.vkrv.pinmover.engine` and should stay free of Android framework types when practical.
+- Domain logic lives under `com.rzr2.pinmover.domain` and `com.rzr2.pinmover.engine` and should stay free of Android framework types when practical.
 - First-screen UI tests use Compose test tags in `PinMoverTestTags`. Setup checks live in `SetupChecksTest` and change appops, permissions, and location with UiAutomation shell commands.
-- Separate-client mock tests live in `:locationclient` and need PinMover installed plus `adb shell appops set io.github.vkrv.pinmover android:mock_location allow`.
+- Separate-client mock tests live in `:locationclient` and need PinMover installed plus `adb shell appops set com.rzr2.pinmover android:mock_location allow`.
 - Permission-revoke setup checks live in `:setupcheck`, a separate UID, because `pm revoke` kills PinMover's process.
 - Fused-location tests need Google APIs emulator images, which CI already uses. Skip fused assertions only with an explicit log if Play services is unavailable.

@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.vkrv.pinmover.setupcheck"
+    namespace = "com.rzr2.pinmover.setupcheck"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.vkrv.pinmover.setupcheck"
+        applicationId = "com.rzr2.pinmover.setupcheck"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

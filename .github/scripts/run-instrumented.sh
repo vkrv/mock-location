@@ -5,8 +5,8 @@ set -euo pipefail
 
 API_LEVEL="${1:?API level is required}"
 API_MAJOR="${API_LEVEL%%.*}"
-PINMOVER="io.github.vkrv.pinmover"
-CLIENT="io.github.vkrv.pinmover.locationclient"
+PINMOVER="com.rzr2.pinmover"
+CLIENT="com.rzr2.pinmover.locationclient"
 
 enable_location() {
   adb shell settings put secure location_mode 3 || true

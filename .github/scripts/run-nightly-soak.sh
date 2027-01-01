@@ -2,8 +2,8 @@
 # 30-minute screen-off soak on API 36. Not part of the pull-request matrix.
 set -euo pipefail
 
-PINMOVER="io.github.vkrv.pinmover"
-CLIENT="io.github.vkrv.pinmover.locationclient"
+PINMOVER="com.rzr2.pinmover"
+CLIENT="com.rzr2.pinmover.locationclient"
 
 adb wait-for-device
 adb shell settings put global development_settings_enabled 1 || true
@@ -19,5 +19,5 @@ adb shell pm grant "$CLIENT" android.permission.ACCESS_BACKGROUND_LOCATION || tr
 adb shell appops set "$PINMOVER" android:mock_location allow
 
 ./gradlew --no-daemon :locationclient:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=io.github.vkrv.pinmover.locationclient.ReliabilityClientTest\#screenOffSoakKeepsFreshMockFixes \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rzr2.pinmover.locationclient.ReliabilityClientTest\#screenOffSoakKeepsFreshMockFixes \
   -Pandroid.testInstrumentationRunnerArguments.pinmoverSoakMs=1800000

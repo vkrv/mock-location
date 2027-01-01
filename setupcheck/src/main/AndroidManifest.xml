@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <queries>
-        <package android:name="io.github.vkrv.pinmover" />
+        <package android:name="com.rzr2.pinmover" />
     </queries>
 
     <application

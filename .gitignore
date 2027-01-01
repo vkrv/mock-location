@@ -17,6 +17,9 @@ captures/
 local.properties
 *.keystore
 *.jks
+*.p12
+*.pkcs12
+upload.p12
 
 # OS
 .DS_Store

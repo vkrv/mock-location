@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Signed AAB and universal APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Ensure Android SDK packages
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
+
+      - name: Require upload signing secrets
+        env:
+          PINMOVER_UPLOAD_KEYSTORE_B64: ${{ secrets.PINMOVER_UPLOAD_KEYSTORE_B64 }}
+          PINMOVER_UPLOAD_STORE_PASSWORD: ${{ secrets.PINMOVER_UPLOAD_STORE_PASSWORD }}
+          PINMOVER_UPLOAD_KEY_PASSWORD: ${{ secrets.PINMOVER_UPLOAD_KEY_PASSWORD }}
+          PINMOVER_UPLOAD_KEY_ALIAS: ${{ secrets.PINMOVER_UPLOAD_KEY_ALIAS }}
+        run: bash .github/scripts/decode-upload-keystore.sh
+
+      - name: Lint, assemble, and bundle release
+        env:
+          PINMOVER_UPLOAD_KEYSTORE_B64: ${{ secrets.PINMOVER_UPLOAD_KEYSTORE_B64 }}
+          PINMOVER_UPLOAD_STORE_PASSWORD: ${{ secrets.PINMOVER_UPLOAD_STORE_PASSWORD }}
+          PINMOVER_UPLOAD_KEY_PASSWORD: ${{ secrets.PINMOVER_UPLOAD_KEY_PASSWORD }}
+          PINMOVER_UPLOAD_KEY_ALIAS: ${{ secrets.PINMOVER_UPLOAD_KEY_ALIAS }}
+        run: ./gradlew --no-daemon lintRelease assembleRelease bundleRelease
+
+      - name: Stage release artifacts
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/pinmover-1.0.0-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/pinmover-1.0.0-release.aab
+          ls -l dist
+
+      - name: Verify signatures and fingerprint
+        run: bash .github/scripts/verify-release-signatures.sh dist/pinmover-1.0.0-release.apk dist/pinmover-1.0.0-release.aab
+
+      - name: Upload signed AAB
+        uses: actions/upload-artifact@v7
+        with:
+          name: pinmover-1.0.0-release-aab
+          path: dist/pinmover-1.0.0-release.aab
+          if-no-files-found: error
+
+      - name: Upload signed universal APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: pinmover-1.0.0-release-apk
+          path: dist/pinmover-1.0.0-release.apk
+          if-no-files-found: error
+
+      - name: Upload Play listing assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: pinmover-1.0.0-play-listing
+          path: fastlane/metadata/android/en-US
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/pinmover-1.0.0-release.aab
+            dist/pinmover-1.0.0-release.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
