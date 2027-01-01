@@ -21,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
@@ -113,7 +112,7 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
     // Engine status must update the sheet even if lifecycle collection stalls
     // after Stop while MapLibre keeps the last frame on screen.
     val engineStatus by MockEngineStore.status.collectAsState()
-    val playback by PlaybackStore.state.collectAsState()
+    val playback by PlaybackStore.state.collectAsStateWithLifecycle()
     val favorites by placesRepository.observeFavorites().collectAsStateWithLifecycle(emptyList())
     val history by placesRepository.observeHistory().collectAsStateWithLifecycle(emptyList())
     val routes by routesRepository.observeRoutes().collectAsStateWithLifecycle(emptyList())
@@ -192,15 +191,9 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val view = LocalView.current
     LaunchedEffect(engineStatus) {
         if (engineStatus is MockEngineStatus.BlockedNotMockApp) {
             refreshSetup()
-        }
-        view.post {
-            view.invalidate()
-            view.rootView.invalidate()
-            view.requestLayout()
         }
     }
 

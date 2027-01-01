@@ -45,13 +45,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 MockEngineStore.status.collect {
-                    // Stop can finish while MapLibre holds the last frame. Force a
-                    // layout pass so the sheet and the accessibility tree leave Running.
                     window.decorView.postInvalidateOnAnimation()
-                    window.decorView.post {
-                        window.decorView.invalidate()
-                        window.decorView.requestLayout()
-                    }
                 }
             }
         }
