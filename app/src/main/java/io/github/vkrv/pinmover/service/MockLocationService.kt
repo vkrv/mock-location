@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
@@ -466,8 +467,10 @@ class MockLocationService : Service() {
         worker.post {
             worker.removeCallbacks(tick)
             cleanupEngine(clearSession = true)
-            MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
-            stopForegroundAndSelf()
+            Handler(Looper.getMainLooper()).post {
+                MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
+                stopForegroundAndSelf()
+            }
         }
     }
 
