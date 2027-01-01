@@ -61,6 +61,11 @@ class ReliabilityRevokeTest {
             dumpHasText("Approximate location is required before mocking can start.") ||
                 dumpHasText("Finish setup"),
         )
+        assertTrue(
+            "Location revoke must stop the live session",
+            !device.hasObject(By.res("pinmover_stop")) &&
+                !dumpHasText("Mock location on"),
+        )
     }
 
     @Test

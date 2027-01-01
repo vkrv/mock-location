@@ -14,6 +14,10 @@ object DebugLaunch {
     const val EXTRA_OVERLAY_RATIONALE = "pinmover_overlay_rationale"
     const val EXTRA_START_JOYSTICK = "pinmover_start_joystick"
     const val EXTRA_WIDGET_COLLAPSED = "pinmover_widget_collapsed"
+    const val EXTRA_NIGHT_MODE = "pinmover_night_mode"
+
+    @Volatile
+    var nightMode: Boolean? = null
 
     @Volatile
     var openRoutes: Boolean = false
@@ -43,6 +47,7 @@ object DebugLaunch {
     var widgetCollapsed: Boolean = false
 
     fun clear() {
+        nightMode = null
         openRoutes = false
         seedRoute = false
         startRoute = false

@@ -48,11 +48,13 @@ class MainActivity : ComponentActivity() {
      */
     private fun debugNightOverride(): Boolean? {
         if (!isDebuggable()) return null
-        return when (intent.getStringExtra(EXTRA_NIGHT_MODE)) {
+        val override = when (intent.getStringExtra(EXTRA_NIGHT_MODE)) {
             "yes" -> true
             "no" -> false
             else -> null
         }
+        DebugLaunch.nightMode = override
+        return override
     }
 
     private fun applyDebugEndpointOverrides() {

@@ -343,7 +343,15 @@ shot("licenses")
 PY
 
   # Routes, GPX error, playback sheet, and notification playback actions.
-  adb shell am force-stop "$PACKAGE"
+  python3 - "$DRIVER" <<'PY'
+import importlib.util
+import sys
+driver_path = sys.argv[1]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+ui.force_stop()
+PY
   python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
 import importlib.util
 import subprocess
@@ -578,11 +586,19 @@ shot("quick-settings-tile")
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "collapse"])
 if ui.exists(tag="pinmover_stop"):
     ui.tap(tag="pinmover_stop")
-subprocess.check_call(["adb", "shell", "am", "force-stop", "io.github.vkrv.pinmover"])
+ui.force_stop()
 PY
 
   # Offline / tile-failure fallback, forced with unreachable endpoints.
-  adb shell am force-stop "$PACKAGE"
+  python3 - "$DRIVER" <<'PY'
+import importlib.util
+import sys
+driver_path = sys.argv[1]
+spec = importlib.util.spec_from_file_location("ui_driver", driver_path)
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+ui.force_stop()
+PY
   python3 - "$OUT_DIR" "$variant" "$DRIVER" "${PINMOVER_NIGHT_MODE:-no}" <<'PY'
 import importlib.util
 import subprocess
@@ -638,7 +654,7 @@ set_theme light
 set_font 1.0
 prepare_ready
 
-if [ "$API_MAJOR" -ge 36 ]; then
+if [ "$API_LEVEL" = "36" ]; then
   adb shell wm size 1080x2400
   adb shell wm density 420
   sleep 2
@@ -646,6 +662,7 @@ if [ "$API_MAJOR" -ge 36 ]; then
   mkdir -p "$COMPACT_DIR"
   python3 - "$COMPACT_DIR" "$DRIVER" <<'PY'
 import importlib.util
+import subprocess
 import sys
 import time
 
@@ -691,9 +708,20 @@ ui.tap(tag="pinmover_stop")
 ui.tap(tag="pinmover_nav_routes")
 ui.wait_for(tag="pinmover_routes")
 shot("routes-empty")
+ui.tap(tag="pinmover_route_new")
+ui.wait_for(tag="pinmover_route_editor")
+shot("route-editor-collapsed")
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
 ui.tap(tag="pinmover_nav_settings")
 ui.wait_for(tag="pinmover_settings")
 shot("settings")
+deadline = time.time() + 12
+while time.time() < deadline and not ui.exists(tag="pinmover_settings_keep_running"):
+    ui.swipe_up()
+ui.tap(tag="pinmover_settings_keep_running")
+ui.wait_for(tag="pinmover_keep_running")
+shot("keep-running")
+subprocess.check_call(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"])
 ui.tap(tag="pinmover_nav_map")
 ui.wait_for(tag="pinmover_search")
 shot("map-idle-after-settings")

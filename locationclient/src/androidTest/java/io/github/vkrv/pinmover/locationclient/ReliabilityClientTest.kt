@@ -176,18 +176,21 @@ class ReliabilityClientTest {
                 xml.contains("pinmover_readiness_banner") ||
                 xml.contains("pinmover_finish_setup"),
         )
+        assertFalse(
+            "Revoke must not leave the UI claiming a live mock",
+            xml.contains("Mock location on") || xml.contains("pinmover_stop"),
+        )
         assertFalse("Start stays hidden until PinMover is selected again", xml.contains("pinmover_start") && xml.contains("Mock location on"))
+        assertTrue(
+            "After mock-app revoke the client should leave the mocked coordinate or the UI must show recovery",
+            stopped || xml.contains("pinmover_readiness_banner") ||
+                xml.contains("not the selected mock location app"),
+        )
         shell("appops set $PINMOVER_PACKAGE android:mock_location allow")
-        shell("am force-stop $PINMOVER_PACKAGE")
         startPinMoverFromUi()
         waitForMock()
         stopPinMoverFromUi()
         assertRestored()
-        assertTrue(
-            "After mock-app revoke the client should leave the mocked coordinate or the UI must show recovery",
-            stopped || dumpHierarchy().contains("pinmover_readiness_banner") ||
-                dumpHierarchy().contains("not the selected mock location app"),
-        )
     }
 
     @Test
@@ -248,10 +251,20 @@ class ReliabilityClientTest {
         startPinMoverFromUi()
         waitForMock()
         device.pressHome()
+        val pidBefore = pinMoverPid()
         val output = shell(command)
-        Log.i(TAG, "$command -> $output")
+        Log.i(TAG, "$command pidBefore=$pidBefore -> $output")
+        SystemClock.sleep(1_500)
+        // am kill does not stop a location foreground service. If the process
+        // is still alive, send SIGKILL so this check actually covers process death.
+        if (command.startsWith("am kill") && pinMoverPid() == pidBefore && pidBefore.isNotBlank()) {
+            val killed = shell("kill -9 $pidBefore")
+            Log.i(TAG, "am kill left pid $pidBefore alive; kill -9 -> $killed")
+        }
         SystemClock.sleep(3_000)
+        dismissCrashDialog()
         bringPinMoverToFront()
+        dismissCrashDialog()
         SystemClock.sleep(2_000)
         val xml = dumpHierarchy()
         val latest = waitForAnyFix(8_000)
@@ -544,6 +557,17 @@ class ReliabilityClientTest {
     private fun dismissKeyguard() {
         shell("wm dismiss-keyguard")
         device.pressMenu()
+    }
+
+    private fun pinMoverPid(): String =
+        shell("pidof $PINMOVER_PACKAGE").trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+
+    private fun dismissCrashDialog() {
+        val close = device.findObject(By.text("Close app"))
+            ?: device.findObject(By.text("Close"))
+            ?: device.findObject(By.textContains("keeps stopping"))
+        close?.click()
+        device.findObject(By.text("OK"))?.click()
     }
 
     private fun shell(command: String): String {

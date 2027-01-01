@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,7 +66,7 @@ import io.github.vkrv.pinmover.ui.PinMoverTestTags
 import io.github.vkrv.pinmover.ui.theme.PinMoverThemeTokens
 import kotlin.math.min
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     evaluation: SetupEvaluation,
@@ -157,7 +159,10 @@ fun SettingsScreen(
                 text = stringResource(R.string.settings_default_speed),
                 style = MaterialTheme.typography.titleMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
                 FilterChip(
                     selected = RouteSpeed.presetOf(defaultSpeed) == RouteSpeedPreset.Walk,
                     onClick = {
@@ -188,7 +193,10 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag(PinMoverTestTags.SETTINGS_UNITS),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
                 FilterChip(
                     selected = units == DistanceUnits.Metric,
                     onClick = {
@@ -283,7 +291,10 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag(PinMoverTestTags.SETTINGS_THEME),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
                 FilterChip(
                     selected = theme == ThemePreference.System,
                     onClick = {

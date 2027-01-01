@@ -8,6 +8,7 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import io.github.vkrv.pinmover.debug.DebugLaunch
 import io.github.vkrv.pinmover.engine.PlaybackStore
 import io.github.vkrv.pinmover.engine.PlaybackWidgetMapper
 import io.github.vkrv.pinmover.engine.ScanDirection
@@ -266,6 +267,7 @@ class SessionOverlayController(
         )
 
     private fun isDark(): Boolean {
+        DebugLaunch.nightMode?.let { return it }
         return when (AppearancePreferences(context).theme) {
             ThemePreference.Light -> false
             ThemePreference.Dark -> true
