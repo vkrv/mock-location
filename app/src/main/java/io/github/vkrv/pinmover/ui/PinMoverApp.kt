@@ -2,7 +2,6 @@ package io.github.vkrv.pinmover.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +37,7 @@ import io.github.vkrv.pinmover.domain.HistoryPolicy
 import io.github.vkrv.pinmover.domain.SavedPlace
 import io.github.vkrv.pinmover.domain.SavedRoute
 import io.github.vkrv.pinmover.domain.SetupEvaluator
+import io.github.vkrv.pinmover.setup.StartPermissions
 import io.github.vkrv.pinmover.domain.SetupIssue
 import io.github.vkrv.pinmover.domain.SetupStep
 import io.github.vkrv.pinmover.engine.InterruptReason
@@ -254,10 +254,9 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        preferences.locationPermissionRequested = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            preferences.notificationPermissionRequested = true
+    ) { result ->
+        if (result.containsKey(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            preferences.locationPermissionRequested = true
         }
         refreshSetup()
         val pending = pendingStartLat?.let { lat ->
@@ -350,23 +349,12 @@ fun PinMoverApp(darkTheme: Boolean = isSystemInDarkTheme()) {
         MockLocationService.startJoystick(context)
     }
 
-    fun neededPermissions(): List<String> = buildList {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    fun neededPermissions(): List<String> = StartPermissions.neededToStart(
+        locationGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED,
+    )
 
     fun requestPermissionsThenStart(coordinate: GeoCoordinate) {
         val needed = neededPermissions()

@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -111,10 +113,15 @@ fun RouteEditorScreen(
     val fontScale = LocalDensity.current.fontScale
     val density = LocalDensity.current
     val screenHeight = LocalConfiguration.current.screenHeightDp
-    val collapsedHeight = if (fontScale >= 1.5f) 320.dp else 248.dp
+    val collapsedMax = (screenHeight * if (fontScale >= 1.5f) 0.62f else 0.52f).dp
     val expandedMax = (screenHeight * if (fontScale >= 1.5f) 0.56f else 0.48f).dp
-    val sheetMaxHeight = if (sheetExpanded) expandedMax else collapsedHeight
-    val attributionMarginPx = with(density) { (sheetMaxHeight + 24.dp).roundToPx() }
+    val sheetMaxHeight = if (sheetExpanded) expandedMax else collapsedMax
+    var sheetHeightPx by remember { mutableIntStateOf(0) }
+    val attributionMarginPx = if (sheetHeightPx > 0) {
+        sheetHeightPx + with(density) { 24.dp.roundToPx() }
+    } else {
+        with(density) { (sheetMaxHeight + 24.dp).roundToPx() }
+    }
 
     LaunchedEffect(Unit) {
         delay(30_000)
@@ -237,7 +244,8 @@ fun RouteEditorScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = sheetMaxHeight),
+                    .heightIn(max = sheetMaxHeight)
+                    .onSizeChanged { sheetHeightPx = it.height },
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 2.dp,

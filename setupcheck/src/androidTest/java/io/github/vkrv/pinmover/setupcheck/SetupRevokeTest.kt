@@ -42,6 +42,7 @@ class SetupRevokeTest {
 
     @After
     fun tearDown() {
+        stopLeftoverSession()
         makeReady()
         device.pressHome()
     }
@@ -114,9 +115,30 @@ class SetupRevokeTest {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
         dismissLocationOffWarningIfPresent()
+        dismissPermissionDialogIfPresent()
         val appeared = device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), UI_TIMEOUT_MS)
         assertTrue("PinMover did not come to the foreground", appeared)
         SystemClock.sleep(500)
+    }
+
+    private fun dismissPermissionDialogIfPresent() {
+        if (device.hasObject(By.pkg("com.google.android.permissioncontroller"))) {
+            device.pressBack()
+            SystemClock.sleep(300)
+        }
+    }
+
+    private fun stopLeftoverSession() {
+        dismissPermissionDialogIfPresent()
+        makeReady()
+        launchPinMover()
+        val stop = device.findObject(By.res("pinmover_stop"))
+            ?: device.findObject(By.res(PINMOVER_PACKAGE, "pinmover_stop"))
+        if (stop != null) {
+            stop.click()
+            waitForRes("pinmover_start")
+        }
+        shell("am force-stop $PINMOVER_PACKAGE")
     }
 
     private fun dismissLocationOffWarningIfPresent() {

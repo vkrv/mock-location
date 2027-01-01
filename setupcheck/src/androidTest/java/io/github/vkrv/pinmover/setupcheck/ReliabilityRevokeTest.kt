@@ -38,6 +38,7 @@ class ReliabilityRevokeTest {
 
     @After
     fun tearDown() {
+        stopLeftoverSession()
         makeReady()
         device.pressHome()
     }
@@ -109,8 +110,29 @@ class ReliabilityRevokeTest {
     private fun launchPinMover() {
         device.pressHome()
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
+        dismissPermissionDialogIfPresent()
         device.wait(Until.hasObject(By.pkg(PINMOVER_PACKAGE)), 15_000)
         SystemClock.sleep(500)
+    }
+
+    private fun dismissPermissionDialogIfPresent() {
+        if (device.hasObject(By.pkg("com.google.android.permissioncontroller"))) {
+            device.pressBack()
+            SystemClock.sleep(300)
+        }
+    }
+
+    private fun stopLeftoverSession() {
+        dismissPermissionDialogIfPresent()
+        makeReady()
+        launchPinMover()
+        val stop = device.findObject(By.res("pinmover_stop"))
+            ?: device.findObject(By.res(PINMOVER_PACKAGE, "pinmover_stop"))
+        if (stop != null) {
+            stop.click()
+            waitForRes("pinmover_start")
+        }
+        shell("am force-stop $PINMOVER_PACKAGE")
     }
 
     private fun waitForRes(tag: String) =
