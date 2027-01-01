@@ -105,6 +105,7 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | Step 9 debug hooks | Launch extras, map/search URL overrides, and overlay dumps run only when `BuildConfig.ENABLE_DEBUG_HOOKS` is true. Debug and qa enable the flag. Release leaves it false. | Shipping builds ignore test hooks. |
 | Step 9 privacy policy | `docs/privacy/index.html`, served from GitHub Pages `/docs` on `main` at `https://vkrv.github.io/mock-location/privacy/`. Settings > Privacy opens that URL. | Matches actual handling: no collection, local places and routes, OpenFreeMap and Photon requests only. |
 | Step 9 target audience | Recommend 18+ and do not target children. | Developer options tool; mock location can change what other apps see. 13+ remains an owner option. |
+| Step 9 CI assemble timeout | The lint/unit/assemble job allows 45 minutes and Gradle `--max-workers=2`. | The job now builds debug, release, and qa plus release lint. One run sat on `mergeExtDexDebugAndroidTest` until the old 30-minute limit. |
 
 Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
 
