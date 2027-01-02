@@ -1,0 +1,10 @@
+keep-running-compact.png
+launcher-icon-compact.png
+map-idle-after-settings-compact.png
+map-idle-compact.png
+map-running-compact.png
+places-empty-compact.png
+route-editor-collapsed-compact.png
+routes-empty-compact.png
+settings-appearance-compact.png
+settings-compact.png

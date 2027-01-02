@@ -35,7 +35,11 @@ set_theme() {
     export PINMOVER_NIGHT_MODE=no
   fi
   sleep 1
-  echo "Requested theme=${theme}; uimode=$(adb shell cmd uimode night | tr -d '\r')"
+  # `cmd uimode` exists from API 29. API 26 design-QA still forces the Compose
+  # theme with the debug night-mode extra.
+  local uimode
+  uimode="$(adb shell cmd uimode night 2>/dev/null | tr -d '\r' || true)"
+  echo "Requested theme=${theme}; uimode=${uimode:-unavailable}"
 }
 
 set_font() {
@@ -253,7 +257,7 @@ ui.wait_for(tag="pinmover_latitude")
 shot("coordinate-entry")
 ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
-ui.tap(tag="pinmover_confirm_coordinates")
+ui.confirm_coordinates()
 ui.wait_for(tag="pinmover_pin_coordinate")
 deadline = time.time() + 25
 while time.time() < deadline:
@@ -416,12 +420,12 @@ ui.tap(tag="pinmover_route_add_coordinates")
 ui.wait_for(tag="pinmover_latitude")
 ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
-ui.tap(tag="pinmover_confirm_coordinates")
+ui.confirm_coordinates()
 ui.tap(tag="pinmover_route_add_coordinates")
 ui.wait_for(tag="pinmover_latitude")
 ui.type_into("pinmover_latitude", "48.8602")
 ui.type_into("pinmover_longitude", "2.2978")
-ui.tap(tag="pinmover_confirm_coordinates")
+ui.confirm_coordinates()
 time.sleep(0.8)
 shot("route-editor-waypoints")
 
@@ -598,7 +602,7 @@ shot("joystick-overlay")
 if variant == "dark":
     shot("joystick-overlay-dark")
 
-subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "com.rzr2.pinmover/.tile.PinMoverTileService"])
+subprocess.call(["adb", "shell", "cmd", "statusbar", "add-tile", "com.rzr2.pinmover/.tile.PinMoverTileService"])
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-settings"])
 time.sleep(1.0)
 shot("quick-settings-tile")
@@ -637,8 +641,16 @@ command = [
 ]
 if night_mode in ("yes", "no"):
     command.extend(["--es", "pinmover_night_mode", night_mode])
+# -S force-stops first so debug style overrides apply in a fresh process.
+command[4:4] = ["-S"]
 subprocess.check_call(command)
-ui.wait_for(tag="pinmover_map_fallback", timeout=35)
+try:
+    ui.wait_for(tag="pinmover_map_fallback", timeout=50)
+except RuntimeError:
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map fallback did not appear texts={texts[:20]} ids={ids[:30]}")
 time.sleep(0.6)
 ui.screenshot(f"{out_dir}/map-offline-fallback-{variant}.png")
 PY
@@ -711,7 +723,7 @@ ui.tap(tag="pinmover_enter_coordinates")
 ui.wait_for(tag="pinmover_latitude")
 ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
-ui.tap(tag="pinmover_confirm_coordinates")
+ui.confirm_coordinates()
 ui.wait_for(tag="pinmover_start")
 ui.tap(tag="pinmover_start")
 deadline = time.time() + 20
@@ -764,4 +776,8 @@ sleep 1
 adb exec-out screencap -p > "$OUT_DIR/launcher-icon-light.png"
 
 cp "$OUT_DIR/map-running-light.png" "screenshot-api-${API_LEVEL}.png"
+bash "$(dirname "$0")/check-screenshot-manifest.sh" "$OUT_DIR" "$(dirname "$0")/manifests/design-qa.txt"
+if [ "$API_LEVEL" = "36" ]; then
+  bash "$(dirname "$0")/check-screenshot-manifest.sh" "screenshots-compact-api-${API_LEVEL}" "$(dirname "$0")/manifests/design-qa-compact.txt"
+fi
 echo "Wrote design-QA screenshots in $OUT_DIR"

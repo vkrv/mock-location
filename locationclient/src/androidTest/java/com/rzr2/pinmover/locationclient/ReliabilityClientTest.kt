@@ -340,12 +340,18 @@ class ReliabilityClientTest {
     }
 
     private fun setStandbyBucket(bucket: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            Log.i(TAG, "set-standby-bucket needs API 28; holding the mock without a bucket change")
+            return
+        }
         val output = shell("am set-standby-bucket $PINMOVER_PACKAGE $bucket")
         Log.i(TAG, "set-standby-bucket $bucket: $output")
     }
 
     private fun restoreStandby() {
-        shell("am set-standby-bucket $PINMOVER_PACKAGE active")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            shell("am set-standby-bucket $PINMOVER_PACKAGE active")
+        }
         shell("am set-inactive $PINMOVER_PACKAGE false")
         shell("dumpsys battery reset")
     }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rzr2.pinmover.ui.PinMoverTestTags
@@ -113,6 +114,12 @@ class SetupChecksTest {
         launch()
         DeviceSetup.dismissLocationOffWarningIfPresent()
         composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            runCatching {
+                composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        }
         composeRule.onNodeWithTag(PinMoverTestTags.READINESS_BANNER).assertIsDisplayed()
         composeRule.onNodeWithText("Device location is off.").assertIsDisplayed()
         composeRule.onNodeWithText("Open location settings").assertIsDisplayed()
@@ -151,6 +158,10 @@ class SetupChecksTest {
         scenario?.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         DeviceSetup.dismissLocationOffWarningIfPresent()
+        if (scenario?.state == Lifecycle.State.DESTROYED) {
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            DeviceSetup.dismissLocationOffWarningIfPresent()
+        }
         composeRule.waitForIdle()
     }
 
