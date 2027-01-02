@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.rzr2.pinmover.debug.DebugLaunch
 import com.rzr2.pinmover.domain.MapEndpoints
+import com.rzr2.pinmover.engine.MockEngineStatus
 import com.rzr2.pinmover.engine.MockEngineStore
 import com.rzr2.pinmover.engine.SessionRestorer
 import com.rzr2.pinmover.settings.AppearanceStore
@@ -46,16 +47,23 @@ class MainActivity : ComponentActivity() {
         // to Idle even when the window would otherwise stay on the last frame.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                MockEngineStore.status.collect {
+                var previous = MockEngineStore.current()
+                MockEngineStore.status.collect { status ->
                     val decor = window.decorView
                     decor.postInvalidateOnAnimation()
-                    // API 37 dumps can keep the running sheet unless the
-                    // accessibility tree is told the window content changed.
+                    val leftSession = previous is MockEngineStatus.Running ||
+                        previous is MockEngineStatus.Starting ||
+                        previous is MockEngineStatus.Stopping
+                    previous = status
+                    // API 37 dumps can keep the running sheet after Stop unless
+                    // the accessibility tree is told the window content changed.
                     // requestLayout is omitted: it stalled API 29 Compose idle.
-                    decor.post {
-                        decor.sendAccessibilityEvent(
-                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-                        )
+                    if (leftSession && status is MockEngineStatus.Idle) {
+                        decor.post {
+                            decor.sendAccessibilityEvent(
+                                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                            )
+                        }
                     }
                 }
             }
