@@ -51,6 +51,22 @@ object DeviceSetup {
     fun disableLocation() {
         shell("cmd location set-location-enabled false")
         shell("settings put secure location_mode 0")
+        val checker = com.rzr2.pinmover.setup.AndroidSetupChecker(context)
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!checker.isDeviceLocationEnabled()) {
+                return
+            }
+            SystemClock.sleep(150)
+        }
+    }
+
+    fun isPinMoverFocused(): Boolean {
+        val dump = shell("dumpsys window")
+        return dump.lineSequence().any { line ->
+            (line.contains("mCurrentFocus") || line.contains("mFocusedApp")) &&
+                line.contains(context.packageName)
+        }
     }
 
     fun allowMockApp() {
@@ -205,24 +221,23 @@ object DeviceSetup {
         val device = UiDevice.getInstance(instrumentation)
         val deadline = SystemClock.elapsedRealtime() + 2_500
         while (SystemClock.elapsedRealtime() < deadline) {
-            val gmsDialog = device.hasObject(By.pkg("com.google.android.gms"))
-            if (gmsDialog) {
+            val dialogText = device.findObject(By.textContains("No thanks"))
+                ?: device.findObject(By.textContains("No, thanks"))
+                ?: device.findObject(By.textContains("Turn on location"))
+                ?: device.findObject(By.textContains("Location is off"))
+            val gmsDialog = device.hasObject(By.pkg("com.google.android.gms")) && dialogText != null
+            if (gmsDialog || (dialogText != null && !isPinMoverFocused())) {
                 val dismiss = device.findObject(By.textContains("No thanks"))
                     ?: device.findObject(By.textContains("No, thanks"))
                     ?: device.findObject(By.text("Close"))
-                    ?: device.findObject(By.text("OK"))
                     ?: device.findObject(By.text("Cancel"))
                 if (dismiss != null) {
                     dismiss.click()
-                } else {
-                    device.pressBack()
                 }
                 device.wait(Until.hasObject(By.pkg(context.packageName)), 5_000)
                 return
             }
-            if (device.hasObject(By.pkg(context.packageName)) &&
-                SystemClock.elapsedRealtime() > deadline - 1_200
-            ) {
+            if (isPinMoverFocused() || device.hasObject(By.pkg(context.packageName))) {
                 return
             }
             SystemClock.sleep(150)

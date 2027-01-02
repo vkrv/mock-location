@@ -123,18 +123,41 @@ def swipe_up():
     time.sleep(0.3)
 
 
-def hide_ime_keep_sheet():
+def ime_shown():
     dump = subprocess.check_output(["adb", "shell", "dumpsys", "input_method"], text=True)
-    if "mInputShown=true" not in dump:
+    return "mInputShown=true" in dump or "mIsInputViewShown=true" in dump
+
+
+def hide_ime_keep_sheet():
+    if exists(tag="pinmover_confirm_coordinates") and not ime_shown():
         return
     # BACK and Escape dismiss the coordinate sheet on API 29. Tap the sheet
-    # title so the IME can close without leaving the sheet.
-    if exists(text="Enter coordinates"):
-        tap(text="Enter coordinates")
-        time.sleep(0.3)
+    # title so the IME can close without hitting the scrim. A tap at 42% of a
+    # 360 dp screen lands on the scrim and closes the sheet.
+    root = dump_ui()
+    target = find_node(root, text="Enter coordinates")
+    if target is None:
         return
-    width, height = screen_size()
-    subprocess.check_call(["adb", "shell", "input", "tap", str(width // 2), str(int(height * 0.42))])
+    x, y = bounds_center(target)
+    subprocess.check_call(["adb", "shell", "input", "tap", str(x), str(y)])
+    time.sleep(0.4)
+
+
+def swipe_sheet_up():
+    root = dump_ui()
+    anchor = (
+        find_node(root, tag="pinmover_longitude")
+        or find_node(root, tag="pinmover_latitude")
+        or find_node(root, tag="pinmover_paste_coordinates")
+    )
+    if anchor is None:
+        swipe_up()
+        return
+    x, y = bounds_center(anchor)
+    end_y = max(80, y - 280)
+    subprocess.check_call(
+        ["adb", "shell", "input", "swipe", str(x), str(y), str(x), str(end_y), "200"]
+    )
     time.sleep(0.3)
 
 
@@ -142,8 +165,25 @@ def reveal(tag=None, text=None, attempts=6):
     for _ in range(attempts):
         if exists(tag=tag, text=text):
             return
-        swipe_up()
+        swipe_sheet_up()
     wait_for(tag=tag, text=text)
+
+
+def confirm_coordinates():
+    hide_ime_keep_sheet()
+    if not exists(tag="pinmover_confirm_coordinates") and not exists(text="Use this pin"):
+        if not exists(tag="pinmover_latitude"):
+            root = dump_ui()
+            texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+            ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+            raise RuntimeError(
+                f"Coordinate sheet closed before Confirm texts={texts[:20]} ids={ids[:30]}"
+            )
+        reveal(tag="pinmover_confirm_coordinates")
+    if exists(tag="pinmover_confirm_coordinates"):
+        tap(tag="pinmover_confirm_coordinates")
+        return
+    tap(text="Use this pin")
 
 
 def type_into(tag, value):

@@ -9,7 +9,7 @@ Sources:
 - JVM unit tests, including the new Robolectric Compose screen tests.
 - Code review of Photon mapping, Routes FAB semantics, joystick target sizes, and Settings overlay row.
 
-P0 adds API 26 instrumented coverage, Robolectric Compose tests, landscape/small/tablet/RTL screenshots, and screenshot manifests. First CI run 53293691641 findings are included below. Later pieces should re-read the uploaded artifacts after the jobs go green.
+P0 adds API 26 instrumented coverage, Robolectric Compose tests, landscape/small/tablet/RTL screenshots, and screenshot manifests. CI runs 53293691641 and 53297819772 findings are included below. Later pieces should re-read the uploaded artifacts after the jobs go green.
 
 ## Owner design note
 
@@ -64,6 +64,11 @@ The current UI looks dated: Material You pastels on API 31+, default OpenFreeMap
 - API 26 design-QA on the default 720x1280 emulator used the navigation rail and a large empty setup welcome area. Landscape API 36 also uses the rail and stretches the pin sheet across the wide map.
 - Small-width 360 dp map idle still shows liberty tiles, a low-contrast disabled Start, and a pin sheet that covers most of the map.
 - First API 26 light design-QA pass stopped at the offline fallback wait. The capture now force-stops with `am start -S` and dumps the hierarchy if fallback is missing.
+- Second API 26 instrumented run executed 15 `:app` tests. Fourteen passed, including coordinate Start, offline fallback, favorites, overlay rationale, and the other setup checks. `deviceLocationOffBlocksStart` failed because MainActivity paused and was destroyed during the location-off dialog wait, so the blocked-home banner was no longer displayed.
+- API 26 MapLibre logs `std::bad_alloc` on the default 720x1280 emulator. The passing map tests still reached Start, fallback, and mock GPS.
+- Landscape API 36 captures completed in light and dark. The pin sheet stretches across the wide map, Start is a long low-contrast bar, and Settings uses the rail with a large empty content area.
+- Small 360 dp setup welcome clips the checklist under Continue. Map idle leaves only a strip of liberty tiles above a tall pin sheet. Coordinate entry shows Confirm before typing; after typing, the IME hid Confirm and the first capture tap closed the sheet.
+- Tablet and RTL captures did not start on run 53297819772 because the small-width Confirm step failed.
 
 ## Test gaps closed by P0
 

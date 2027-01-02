@@ -185,11 +185,9 @@ ui.wait_for(tag="pinmover_latitude")
 shot("coordinate-entry")
 ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
-# Small width plus the IME can hide Confirm. Close the keyboard without Back,
-# then scroll the sheet if the button is still off screen.
-ui.hide_ime_keep_sheet()
-ui.reveal(tag="pinmover_confirm_coordinates")
-ui.tap(tag="pinmover_confirm_coordinates")
+# Small width plus the IME can hide Confirm. Close the keyboard without Back
+# or a scrim tap, then scroll the sheet if the button is still off screen.
+ui.confirm_coordinates()
 ui.wait_for(tag="pinmover_pin_coordinate")
 deadline = time.time() + 20
 while time.time() < deadline:

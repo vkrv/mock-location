@@ -19,4 +19,5 @@ if [ "${API_LEVEL%%.*}" -ge 33 ]; then
 fi
 adb shell appops set "$PINMOVER" android:mock_location allow
 
+export PYTHONUNBUFFERED=1
 bash .github/scripts/capture-design-qa-variants.sh "$API_LEVEL"
