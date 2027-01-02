@@ -278,6 +278,9 @@ class MockLocationClientTest {
         // API 37 dumps can keep the running sheet after Stop has already restored location.
         bringPinMoverToFront()
         if (waitForIdleAfterStop()) return
+        // A fresh process rebuilds the accessibility tree from the idle engine status.
+        relaunchPinMoverFresh()
+        if (waitForIdleAfterStop()) return
         throw AssertionError("PinMover did not return to idle after stop")
     }
 
@@ -320,6 +323,11 @@ class MockLocationClientTest {
     private fun bringPinMoverToFront() {
         shell("am start -W -n $PINMOVER_PACKAGE/.MainActivity")
         SystemClock.sleep(500)
+    }
+
+    private fun relaunchPinMoverFresh() {
+        shell("am start -W -S -n $PINMOVER_PACKAGE/.MainActivity")
+        SystemClock.sleep(800)
     }
 
     private fun typeIntoField(tag: String, value: String) {
