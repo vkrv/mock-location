@@ -35,7 +35,11 @@ set_theme() {
     export PINMOVER_NIGHT_MODE=no
   fi
   sleep 1
-  echo "Requested theme=${theme}; uimode=$(adb shell cmd uimode night | tr -d '\r')"
+  # `cmd uimode` exists from API 29. API 26 design-QA still forces the Compose
+  # theme with the debug night-mode extra.
+  local uimode
+  uimode="$(adb shell cmd uimode night 2>/dev/null | tr -d '\r' || true)"
+  echo "Requested theme=${theme}; uimode=${uimode:-unavailable}"
 }
 
 set_font() {
@@ -598,7 +602,7 @@ shot("joystick-overlay")
 if variant == "dark":
     shot("joystick-overlay-dark")
 
-subprocess.check_call(["adb", "shell", "cmd", "statusbar", "add-tile", "com.rzr2.pinmover/.tile.PinMoverTileService"])
+subprocess.call(["adb", "shell", "cmd", "statusbar", "add-tile", "com.rzr2.pinmover/.tile.PinMoverTileService"])
 subprocess.check_call(["adb", "shell", "cmd", "statusbar", "expand-settings"])
 time.sleep(1.0)
 shot("quick-settings-tile")
@@ -764,4 +768,8 @@ sleep 1
 adb exec-out screencap -p > "$OUT_DIR/launcher-icon-light.png"
 
 cp "$OUT_DIR/map-running-light.png" "screenshot-api-${API_LEVEL}.png"
+bash "$(dirname "$0")/check-screenshot-manifest.sh" "$OUT_DIR" "$(dirname "$0")/manifests/design-qa.txt"
+if [ "$API_LEVEL" = "36" ]; then
+  bash "$(dirname "$0")/check-screenshot-manifest.sh" "screenshots-compact-api-${API_LEVEL}" "$(dirname "$0")/manifests/design-qa-compact.txt"
+fi
 echo "Wrote design-QA screenshots in $OUT_DIR"

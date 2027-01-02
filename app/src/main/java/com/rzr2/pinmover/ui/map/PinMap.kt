@@ -88,19 +88,40 @@ fun PinMap(
     val currentPin by rememberUpdatedState(playbackPosition ?: selectedPin)
     val currentWaypoints by rememberUpdatedState(routeWaypoints)
     val currentWaypointMoved by rememberUpdatedState(onWaypointMoved)
+    // Robolectric cannot load MapLibre's Android native libraries. Treat that
+    // the same as a tile failure so JVM Compose tests can still render Map home.
     val mapView = remember {
-        MapHttp.install(context)
-        val options = MapLibreMapOptions.createFromAttributes(context)
-            .textureMode(true)
-            .attributionEnabled(true)
-            .logoEnabled(false)
-            .compassEnabled(false)
-            .rotateGesturesEnabled(false)
-            .tiltGesturesEnabled(false)
-            .attributionGravity(Gravity.BOTTOM or Gravity.START)
-        MapView(context, options).apply {
-            setBackgroundColor(mapLoadColor(darkTheme))
+        try {
+            MapHttp.install(context)
+            val options = MapLibreMapOptions.createFromAttributes(context)
+                .textureMode(true)
+                .attributionEnabled(true)
+                .logoEnabled(false)
+                .compassEnabled(false)
+                .rotateGesturesEnabled(false)
+                .tiltGesturesEnabled(false)
+                .attributionGravity(Gravity.BOTTOM or Gravity.START)
+            MapView(context, options).apply {
+                setBackgroundColor(mapLoadColor(darkTheme))
+            }
+        } catch (error: Throwable) {
+            if (isNativeMapUnavailable(error)) {
+                null
+            } else {
+                throw error
+            }
         }
+    }
+    if (mapView == null) {
+        LaunchedEffect(Unit) {
+            currentTilesFailed()
+        }
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        )
+        return
     }
     var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
@@ -367,3 +388,14 @@ fun PinMap(
 
 internal fun mapLoadColor(darkTheme: Boolean): Int =
     if (darkTheme) AndroidColor.parseColor("#1B2428") else AndroidColor.parseColor("#F4F1EA")
+
+internal fun isNativeMapUnavailable(error: Throwable): Boolean {
+    var current: Throwable? = error
+    while (current != null) {
+        if (current is UnsatisfiedLinkError || current is ExceptionInInitializerError) {
+            return true
+        }
+        current = current.cause
+    }
+    return false
+}

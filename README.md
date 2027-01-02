@@ -41,13 +41,15 @@ Release builds use R8. Without upload-key environment variables, `assembleReleas
 
 The signed Play AAB and universal APK come from `.github/workflows/release.yml`.
 
-CI uploads design-QA screenshots as `design-qa-api-29`, `design-qa-api-36`, and `design-qa-api-37`, plus a compact-width set `design-qa-compact-api-36`. A nightly workflow runs the 30-minute screen-off soak on API 36.
+CI uploads design-QA screenshots as `design-qa-api-26`, `design-qa-api-29`, `design-qa-api-36`, and `design-qa-api-37`, plus a compact-width set `design-qa-compact-api-36` and API 36 landscape, small, tablet, and RTL sets. A nightly workflow runs the 30-minute screen-off soak on API 36. The 1.0.2 testing plan is [docs/TEST_PLAN.md](docs/TEST_PLAN.md). The P0 baseline is [docs/TEST_BASELINE.md](docs/TEST_BASELINE.md).
 
 ## Project layout
 
 - `app/` — PinMover Android application
 - `locationclient/` — separate test client that reads GPS and fused location
 - `docs/PLAN.md` — approved steps, acceptance criteria, and decisions
+- `docs/TEST_PLAN.md` — 1.0.2 testing and polish plan
+- `docs/TEST_BASELINE.md` — P0 baseline findings
 - `docs/DESIGN.md` — UI and design-QA spec
 - `docs/RELIABILITY.md` — foreground, background, and restore spec
 - `docs/MANUAL_TEST.md` — owner real-phone checklist

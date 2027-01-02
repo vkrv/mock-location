@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: ["29", "36"]
+        api-level: ["26", "29", "36"]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -193,6 +193,75 @@ jobs:
         with:
           name: design-qa-compact-api-36
           path: screenshots-compact-api-36/*.png
+          if-no-files-found: error
+
+  design-qa-variants-api-36:
+    name: Design-QA variants API 36
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture landscape, small, tablet, and RTL screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1280 -memory 4096
+          disable-animations: true
+          script: bash .github/scripts/run-design-qa-variants.sh 36
+
+      - name: Upload landscape design-QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-qa-landscape-api-36
+          path: screenshots-landscape-api-36/*.png
+          if-no-files-found: error
+
+      - name: Upload small-width design-QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-qa-small-api-36
+          path: screenshots-small-api-36/*.png
+          if-no-files-found: error
+
+      - name: Upload tablet design-QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-qa-tablet-api-36
+          path: screenshots-tablet-api-36/*.png
+          if-no-files-found: error
+
+      - name: Upload RTL design-QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-qa-rtl-api-36
+          path: screenshots-rtl-api-36/*.png
           if-no-files-found: error
 
   minified-qa-api-36:
