@@ -288,10 +288,19 @@ class MockLocationClientTest {
             if (xml.contains("Idle. Real location is unchanged.") || xml.contains("pinmover_start")) {
                 return true
             }
+            // API 37 dumps can keep the running sheet after Stop has already
+            // restored location. The ongoing notification is the live signal.
+            val dumpStillRunning = xml.contains("pinmover_stop") || xml.contains("Mock location on")
+            if (dumpStillRunning && !mockNotificationVisible()) {
+                return true
+            }
             SystemClock.sleep(400)
         }
-        return false
+        return !mockNotificationVisible()
     }
+
+    private fun mockNotificationVisible(): Boolean =
+        shell("dumpsys notification --noredact").contains("PinMover is mocking location")
 
     private fun stopPinMoverIfRunning() {
         try {

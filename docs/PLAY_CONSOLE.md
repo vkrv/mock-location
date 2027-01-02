@@ -114,16 +114,18 @@ Use case: Other. User-initiated mock location for testing and privacy. Closest d
 
 #### Demo video shot list
 
-Record on a device or emulator with `adb shell screenrecord`. CI writes `play-assets/pinmover-fgs-demo.mp4`.
+Video URL: `https://pinmover.rzr2.com/demo`
 
-1. Open PinMover on Map with a selected pin. Show the idle sheet.
-2. If needed, enter a coordinate and confirm it.
-3. Tap **Start mock location**.
-4. Show the live chip “Mock location on” and the Stop button.
-5. Pull down the notification shade. Show “PinMover mock location on” and the Stop action.
-6. Tap Stop in the app or notification. Show that the session ends.
+Record on an API 36 Google APIs emulator with `adb shell screenrecord` and `show_touches` enabled. The reusable workflow `.github/workflows/fgs-demo.yml` writes `play-assets/pinmover-fgs-demo.mp4`. The hosted copy is `site/assets/fgs-demo.mp4`.
 
-Keep the video under 30 seconds. No other apps being deceived, no game UI, no claim that detection is bypassed.
+1. Open PinMover on Map with a selected pin. Show the idle sheet (“Idle. Real location is unchanged.”) and Start.
+2. Tap **Start mock location**. Show the live chip “Mock location on”.
+3. Press Home so PinMover backgrounds, then open PinMover Client. Show the received mocked coordinate while the service keeps running.
+4. Pull down the notification shade. Show “PinMover is mocking location” and the Stop action for about 3 seconds.
+5. Tap Stop in the notification. Show that the notification disappears.
+6. Return to PinMover and show the idle sheet again.
+
+Keep the video between 20 and 40 seconds. No game UI, no claim that detection is bypassed.
 
 ### `SYSTEM_ALERT_WINDOW`
 
