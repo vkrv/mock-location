@@ -38,6 +38,7 @@ import com.rzr2.pinmover.engine.SessionHealthIssue
 import com.rzr2.pinmover.engine.SessionMode
 import com.rzr2.pinmover.engine.SessionRecord
 import com.rzr2.pinmover.engine.SessionRestorePolicy
+import com.rzr2.pinmover.engine.SessionRestorer
 import com.rzr2.pinmover.engine.SessionState
 import com.rzr2.pinmover.engine.StickyRestartAction
 import com.rzr2.pinmover.setup.AndroidSetupChecker
@@ -337,6 +338,7 @@ class MockLocationService : Service() {
         renewWakeLock()
         worker.post {
             try {
+                SessionRestorer.awaitProcessStart()
                 val started = MockLocationEngine(this).also { engine = it }
                 startEngine(started)
                 lastEmitElapsedMs = SystemClock.elapsedRealtime()
@@ -465,11 +467,14 @@ class MockLocationService : Service() {
         sessionStore.markStopping()
         MockEngineStore.onEvent(MockEngineEvent.StopRequested)
         worker.post {
-            worker.removeCallbacks(tick)
-            cleanupEngine(clearSession = true)
-            Handler(Looper.getMainLooper()).post {
-                MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
-                stopForegroundAndSelf()
+            try {
+                worker.removeCallbacks(tick)
+                cleanupEngine(clearSession = true)
+            } finally {
+                Handler(Looper.getMainLooper()).post {
+                    MockEngineStore.onEvent(MockEngineEvent.StopCompleted)
+                    stopForegroundAndSelf()
+                }
             }
         }
     }

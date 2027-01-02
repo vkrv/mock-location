@@ -15,6 +15,7 @@ captures/
 
 # Local SDK path and machine-specific files
 local.properties
+dist/
 *.keystore
 *.jks
 *.p12

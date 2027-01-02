@@ -1,4 +1,4 @@
-# Play Console checklist for PinMover 1.0.0
+# Play Console checklist for PinMover 1.0.1
 
 This is the fill-in sheet for the owner’s Play Console agent. The listing identity is recorded in [PLAN.md](PLAN.md). Visual direction is [DESIGN.md](DESIGN.md) section 12. Privacy handling is [privacy/index.html](privacy/index.html).
 
@@ -29,7 +29,7 @@ Use the files in `fastlane/metadata/android/en-US/`:
 - Title: `title.txt`
 - Short description: `short_description.txt` (80 characters)
 - Full description: `full_description.txt` (states that PinMover is ad-free)
-- Changelog for version code 100: `changelogs/100.txt`
+- Changelog for version code 101: `changelogs/101.txt`
 - Hi-res icon: `images/icon.png` (512×512)
 - Feature graphic: `images/featureGraphic.png` (1024×500, no alpha)
 - Phone screenshots: `images/phoneScreenshots/` (1080×2400)
@@ -154,7 +154,7 @@ All No.
 
 If the Play developer account is a personal account created after November 2023, production access requires a closed test with at least **12 testers opted in for 14 continuous days**. Plan that before promising a production date.
 
-1. Upload the signed AAB from the `pinmover-1.0.0-release-aab` artifact to Internal testing first.
+1. Upload the signed AAB from the `pinmover-1.0.1-release-aab` artifact to Internal testing first.
 2. Promote to Closed testing and recruit 12 testers who stay opted in.
 3. Testers install, complete setup, start a mock, and Stop.
 4. After 14 days, apply for production if the Console still requires it.
@@ -164,9 +164,12 @@ If the Play developer account is a personal account created after November 2023,
 
 From the Release workflow:
 
-- `pinmover-1.0.0-release-aab` — Play upload
-- `pinmover-1.0.0-release-apk` — sideload for the owner
-- `pinmover-1.0.0-play-listing` — listing text, graphics, screenshots, and the FGS demo video
+- `pinmover-1.0.1-release-aab` — Play upload
+- `pinmover-1.0.1-release-apk` — sideload for the owner
+- `pinmover-1.0.1-native-debug-symbols` — Play native crash symbols for versionCode 101
+- `pinmover-1.0.1-play-listing` — listing text, graphics, screenshots, and the FGS demo video
+
+Upload `pinmover-1.0.1-native-debug-symbols.zip` in Play Console under the 1.0.1 / versionCode 101 release as the native debug symbols file. The zip contains AGP `SYMBOL_TABLE` output plus MapLibre Android 13.9.0 OpenGL unstripped `libmaplibre.so` files, because the MapLibre AAR ships stripped prebuilts.
 
 Expected upload-cert SHA-256:
 

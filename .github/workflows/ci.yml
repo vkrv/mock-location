@@ -77,10 +77,13 @@ jobs:
             SDKMANAGER="$(command -v sdkmanager)"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
 
       - name: Lint, unit tests, and assemble
         run: ./gradlew --no-daemon --max-workers=2 lintDebug lintRelease testDebugUnitTest assembleDebug assembleRelease bundleRelease assembleQa assembleDebugAndroidTest :locationclient:assembleDebug :locationclient:assembleDebugAndroidTest :setupcheck:assembleDebug :setupcheck:assembleDebugAndroidTest
+
+      - name: Check release location permissions
+        run: bash .github/scripts/check-release-permissions.sh app/build/outputs/apk/release/app-release.apk
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -282,7 +285,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pinmover-1.0.0-play-listing
+          name: pinmover-1.0.1-play-listing
           path: |
             fastlane/metadata/android/en-US
             play-assets

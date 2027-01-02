@@ -35,7 +35,8 @@ yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
 "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
   "platform-tools" \
   "platforms;android-37.2" \
-  "build-tools;36.0.0"
+  "build-tools;36.0.0" \
+  "ndk;28.2.13676358"
 
 # Make the SDK visible to later login shells without relying on ~/.bashrc.
 if command -v sudo >/dev/null 2>&1; then
