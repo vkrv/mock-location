@@ -69,6 +69,7 @@ The current UI looks dated: Material You pastels on API 31+, default OpenFreeMap
 - Landscape API 36 captures completed in light and dark. The pin sheet stretches across the wide map, Start is a long low-contrast bar, and Settings uses the rail with a large empty content area.
 - Small 360 dp setup welcome clips the checklist under Continue. Map idle leaves only a strip of liberty tiles above a tall pin sheet. Coordinate entry shows Confirm before typing; after typing, the IME hid Confirm and the first capture tap closed the sheet.
 - Tablet and RTL captures did not start on run 53297819772 because the small-width Confirm step failed.
+- Third API 26 run (`c65ba05`) still failed `deviceLocationOffBlocksStart`. `disableLocation` waited the full 5 seconds and the checker still reported location on, because API 26 `isProviderEnabled` stayed true after `location_mode 0`. The banner never appeared. API 26–27 now treat `LOCATION_MODE_OFF` as device location off.
 
 ## Test gaps closed by P0
 

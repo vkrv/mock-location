@@ -96,8 +96,20 @@ class AndroidSetupChecker(
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             locationManager.isLocationEnabled
         } else {
-            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            // API 26–27 have no LocationManager.isLocationEnabled. LOCATION_MODE
+            // is the platform switch; providers can stay marked enabled after it
+            // is turned off, which would otherwise leave Start unblocked.
+            @Suppress("DEPRECATION")
+            val mode = Settings.Secure.getInt(
+                context.contentResolver,
+                Settings.Secure.LOCATION_MODE,
+                Settings.Secure.LOCATION_MODE_OFF,
+            )
+            mode != Settings.Secure.LOCATION_MODE_OFF &&
+                (
+                    locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                        locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                    )
         }
     }
 

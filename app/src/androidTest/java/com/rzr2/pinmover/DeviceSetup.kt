@@ -44,6 +44,10 @@ object DeviceSetup {
     }
 
     fun enableLocation() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            shell("settings put secure location_providers_allowed +gps")
+            shell("settings put secure location_providers_allowed +network")
+        }
         shell("settings put secure location_mode 3")
         shell("cmd location set-location-enabled true")
     }
@@ -51,6 +55,10 @@ object DeviceSetup {
     fun disableLocation() {
         shell("cmd location set-location-enabled false")
         shell("settings put secure location_mode 0")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            shell("settings put secure location_providers_allowed -gps")
+            shell("settings put secure location_providers_allowed -network")
+        }
         val checker = com.rzr2.pinmover.setup.AndroidSetupChecker(context)
         val deadline = SystemClock.elapsedRealtime() + 5_000
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -59,6 +67,7 @@ object DeviceSetup {
             }
             SystemClock.sleep(150)
         }
+        throw AssertionError("Device location stayed on after disableLocation")
     }
 
     fun isPinMoverFocused(): Boolean {
