@@ -1,6 +1,6 @@
 # PinMover 1.0.2 P0 baseline
 
-Recorded Saturday, 2 January 2027, for piece P0 of [TEST_PLAN.md](TEST_PLAN.md). App behavior is unchanged except for a JVM-only MapLibre native fallback so Robolectric can render Map home. The owner considers the current design poor and outdated, including the map colors. A full redesign is a later piece; this document only records what is broken or ugly today.
+Recorded Saturday, 2 January 2027, for piece P0 of [TEST_PLAN.md](TEST_PLAN.md). App behavior is unchanged except for a JVM-only MapLibre native fallback so Robolectric can render Map home, and an API 26–27 device-location check that treats `LOCATION_MODE_OFF` as location off. The owner considers the current design poor and outdated, including the map colors. A full redesign is a later piece; this document only records what is broken or ugly today.
 
 Sources:
 
@@ -70,6 +70,8 @@ The current UI looks dated: Material You pastels on API 31+, default OpenFreeMap
 - Small 360 dp setup welcome clips the checklist under Continue. Map idle leaves only a strip of liberty tiles above a tall pin sheet. Coordinate entry shows Confirm before typing; after typing, the IME hid Confirm and the first capture tap closed the sheet.
 - Tablet and RTL captures did not start on run 53297819772 because the small-width Confirm step failed.
 - Third API 26 run (`c65ba05`) still failed `deviceLocationOffBlocksStart`. `disableLocation` waited the full 5 seconds and the checker still reported location on, because API 26 `isProviderEnabled` stayed true after `location_mode 0`. The banner never appeared. API 26–27 now treat `LOCATION_MODE_OFF` as device location off.
+- Fourth API 26 run (`dc57947`) passed all setup checks, including location-off. Other `:app` tests then failed because `enableLocation` wrote `location_providers_allowed +network`, which opened Play services' `NetworkConsentActivity` and left MainActivity paused. Helpers no longer rewrite location providers.
+- Same commit, API 29 `:app` and `:setupcheck` passed. `FavoriteStartClientTest` failed with `Missing field pinmover_favorite` after Confirm; logcat shows MainActivity lost its input channel and then ANR'd (`no window has focus`). MapLibre also logged `std::bad_alloc` on that 720x1280 emulator. Main CI on the same skin has passed this test.
 
 ## Test gaps closed by P0
 

@@ -254,6 +254,8 @@ class FavoriteStartClientTest {
             device.findObject(By.res(tag))?.let { return it }
             SystemClock.sleep(300)
         }
+        val xml = dumpHierarchy()
+        Log.e(TAG, "Missing node tag=$tag\n$xml")
         throw AssertionError("Missing field $tag")
     }
 
