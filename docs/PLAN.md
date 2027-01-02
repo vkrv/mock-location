@@ -124,6 +124,7 @@ Design and reliability specs: [DESIGN.md](DESIGN.md), [RELIABILITY.md](RELIABILI
 | 1.0.2 P0 Robolectric MapLibre | If MapLibre native libraries fail to load, `PinMap` reports tile failure and Map home keeps the coordinate fallback. | Robolectric cannot load Android `.so` files. JVM Compose tests still need to render Map home. Device builds keep loading MapLibre as before. |
 | 1.0.2 P0 screenshot variants | API 36 CI captures landscape, 360 dp small width, 800 dp tablet, and RTL (`ar-XB` plus forced RTL) in light and dark. Manifests list every expected PNG. | TEST_PLAN.md P0. New variants stay on API 36 so the other emulator jobs do not grow. |
 | 1.0.2 P0 baseline | Current functional and visual findings live in [TEST_BASELINE.md](TEST_BASELINE.md). | Later 1.0.2 pieces fix the listed bugs and the outdated design, including map colors. P0 does not redesign. |
+| 1.0.2 P0 API 26 install | Instrumented CI uninstalls the app and test APKs before `connectedDebugAndroidTest`, then fails if the report lists 0 tests. | AGP's API 26 installer uses `adb install` without replace. A preinstalled APK then fails with `INSTALL_FAILED_ALREADY_EXISTS`, Gradle still reports success, and no tests run. |
 
 Later steps must keep the step 2 engine choices unless a reliability test forces a documented change.
 

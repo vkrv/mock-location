@@ -9,7 +9,7 @@ Sources:
 - JVM unit tests, including the new Robolectric Compose screen tests.
 - Code review of Photon mapping, Routes FAB semantics, joystick target sizes, and Settings overlay row.
 
-P0 adds API 26 instrumented coverage, Robolectric Compose tests, landscape/small/tablet/RTL screenshots, and screenshot manifests. Those new CI captures were not available when this baseline was written; later pieces should re-read the uploaded artifacts.
+P0 adds API 26 instrumented coverage, Robolectric Compose tests, landscape/small/tablet/RTL screenshots, and screenshot manifests. First CI run 53293691641 findings are included below. Later pieces should re-read the uploaded artifacts after the jobs go green.
 
 ## Owner design note
 
@@ -21,7 +21,7 @@ The current UI looks dated: Material You pastels on API 31+, default OpenFreeMap
 | --- | --- | --- |
 | Guided setup | Pass | Welcome, Developer options, mock-app step, blocked home, and Not now are covered by instrumented tests and design-QA. |
 | Mock start/stop | Pass | Map Start/Stop, notification Stop, tile, and separate-client restore passed on API 29/36/37 in 1.0.1 CI. API 26 is new in this PR. |
-| Coordinate entry | Pass | Parser errors and Start from coordinates are covered. Sheet Confirm stays reachable. |
+| Coordinate entry | Pass with small-screen risk | Parser errors and Start from coordinates are covered. On 360 dp the Confirm button sits under the IME after typing, so capture has to hide the keyboard and scroll the sheet. |
 | Map tiles and fallback | Pass | Idle map paints; unreachable style URLs show the coordinate fallback. |
 | Place search | Fail (V3) | Search works, but Photon locality mapping repeats street text. |
 | Places | Pass | Empty, populated, rename, delete/Undo, and favorite-selects-pin work. Empty screens are visually sparse (V9). |
@@ -60,6 +60,10 @@ The current UI looks dated: Material You pastels on API 31+, default OpenFreeMap
 - Search results use tertiary-colored subtitles. Combined with V3, the second line is noisy.
 - Setup welcome and Places/Routes empty states use large unused vertical space.
 - No landscape, RTL, tablet, or true small-width screenshots existed before this piece.
+- First API 26 CI run did not execute instrumented tests: AGP reinstall failed with `INSTALL_FAILED_ALREADY_EXISTS`, Gradle still reported success, and the reports listed 0 tests.
+- API 26 design-QA on the default 720x1280 emulator used the navigation rail and a large empty setup welcome area. Landscape API 36 also uses the rail and stretches the pin sheet across the wide map.
+- Small-width 360 dp map idle still shows liberty tiles, a low-contrast disabled Start, and a pin sheet that covers most of the map.
+- First API 26 light design-QA pass stopped at the offline fallback wait. The capture now force-stops with `am start -S` and dumps the hierarchy if fallback is missing.
 
 ## Test gaps closed by P0
 

@@ -185,6 +185,10 @@ ui.wait_for(tag="pinmover_latitude")
 shot("coordinate-entry")
 ui.type_into("pinmover_latitude", "48.8584")
 ui.type_into("pinmover_longitude", "2.2945")
+# Small width plus the IME can hide Confirm. Close the keyboard without Back,
+# then scroll the sheet if the button is still off screen.
+ui.hide_ime_keep_sheet()
+ui.reveal(tag="pinmover_confirm_coordinates")
 ui.tap(tag="pinmover_confirm_coordinates")
 ui.wait_for(tag="pinmover_pin_coordinate")
 deadline = time.time() + 20
@@ -234,8 +238,15 @@ command = [
 ]
 if night_mode in ("yes", "no"):
     command.extend(["--es", "pinmover_night_mode", night_mode])
+command[4:4] = ["-S"]
 subprocess.check_call(command)
-ui.wait_for(tag="pinmover_map_fallback", timeout=35)
+try:
+    ui.wait_for(tag="pinmover_map_fallback", timeout=50)
+except RuntimeError:
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map fallback did not appear texts={texts[:20]} ids={ids[:30]}")
 time.sleep(0.6)
 ui.screenshot(f"{out_dir}/map-offline-fallback-{theme}.png")
 PY

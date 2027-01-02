@@ -641,8 +641,16 @@ command = [
 ]
 if night_mode in ("yes", "no"):
     command.extend(["--es", "pinmover_night_mode", night_mode])
+# -S force-stops first so debug style overrides apply in a fresh process.
+command[4:4] = ["-S"]
 subprocess.check_call(command)
-ui.wait_for(tag="pinmover_map_fallback", timeout=35)
+try:
+    ui.wait_for(tag="pinmover_map_fallback", timeout=50)
+except RuntimeError:
+    root = ui.dump_ui()
+    texts = [node.attrib.get("text", "") for node in root.iter("node") if node.attrib.get("text")]
+    ids = [node.attrib.get("resource-id", "") for node in root.iter("node") if node.attrib.get("resource-id")]
+    raise RuntimeError(f"Map fallback did not appear texts={texts[:20]} ids={ids[:30]}")
 time.sleep(0.6)
 ui.screenshot(f"{out_dir}/map-offline-fallback-{variant}.png")
 PY

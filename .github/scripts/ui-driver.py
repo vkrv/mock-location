@@ -100,9 +100,50 @@ def tap(tag=None, text=None):
     time.sleep(0.4)
 
 
+def screen_size():
+    output = subprocess.check_output(["adb", "shell", "wm", "size"], text=True)
+    override = None
+    physical = None
+    for line in output.splitlines():
+        if "Override size:" in line:
+            override = line.split(":")[-1].strip()
+        elif "Physical size:" in line:
+            physical = line.split(":")[-1].strip()
+    size = override or physical or "720x1280"
+    width, height = size.split("x")
+    return int(width), int(height)
+
+
 def swipe_up():
-    subprocess.check_call(["adb", "shell", "input", "swipe", "360", "1000", "360", "400", "200"])
+    width, height = screen_size()
+    x = width // 2
+    subprocess.check_call(
+        ["adb", "shell", "input", "swipe", str(x), str(int(height * 0.78)), str(x), str(int(height * 0.32)), "200"]
+    )
     time.sleep(0.3)
+
+
+def hide_ime_keep_sheet():
+    dump = subprocess.check_output(["adb", "shell", "dumpsys", "input_method"], text=True)
+    if "mInputShown=true" not in dump:
+        return
+    # BACK and Escape dismiss the coordinate sheet on API 29. Tap the sheet
+    # title so the IME can close without leaving the sheet.
+    if exists(text="Enter coordinates"):
+        tap(text="Enter coordinates")
+        time.sleep(0.3)
+        return
+    width, height = screen_size()
+    subprocess.check_call(["adb", "shell", "input", "tap", str(width // 2), str(int(height * 0.42))])
+    time.sleep(0.3)
+
+
+def reveal(tag=None, text=None, attempts=6):
+    for _ in range(attempts):
+        if exists(tag=tag, text=text):
+            return
+        swipe_up()
+    wait_for(tag=tag, text=text)
 
 
 def type_into(tag, value):
